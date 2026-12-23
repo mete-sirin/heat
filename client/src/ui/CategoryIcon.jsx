@@ -18,6 +18,7 @@ const CATEGORIES = {
   fitness: { icon: "dumbbell", tone: "red" },
   utilities: { icon: "bolt", tone: "yellow" },
   generic: { icon: "tag", tone: "green" },
+  rent: { icon: "key", tone: "blue" },
 };
 
 const TONES = {

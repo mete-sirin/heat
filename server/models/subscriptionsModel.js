@@ -14,6 +14,10 @@ async function getSubscriptions(userId, queryObj, userTimezone) {
       column: "subscription_category",
       op: "=",
     },
+    exclude_category: {
+      column: "subscription_category",
+      op: "!=",
+    },
     amount_gte: {
       column: "amount",
       op: ">=",

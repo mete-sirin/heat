@@ -1,10 +1,15 @@
+// Email apps ignore most modern CSS, so the layout is tables with inline styles.
+// The colours match the light theme in client/src/index.css.
+const FONT = "'Google Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+
 function buildBaseEmailHtml({
   preheader,
-  badge,
   heading,
   intro,
   actionLabel,
   actionUrl,
+  tokenLabel,
   rawToken,
   expiryNote,
   footerNote,
@@ -15,97 +20,80 @@ function buildBaseEmailHtml({
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
     <title>${heading}</title>
   </head>
-  <body style="margin:0;padding:0;background-color:#EDF0F6;color:#00001C;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <body style="margin:0;padding:0;background-color:#FAFAFA;color:#27282B;font-family:${FONT};-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;">
     <!-- Preheader -->
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">
       ${preheader}
     </div>
 
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#EDF0F6;padding:40px 16px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FAFAFA" style="background-color:#FAFAFA;">
       <tr>
-        <td align="center">
-          <!-- Main Card -->
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#FFFFFF;border:1px solid #C2CBE0;border-radius:6px;overflow:hidden;">
-            
-            <!-- Dark Ink Brand Header with Official HEAT Logo -->
+        <td align="center" style="padding:32px 16px 40px 16px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;">
+            <!-- Logo -->
             <tr>
-              <td style="padding:22px 28px;background-color:#00001C;border-bottom:3px solid #BC907B;">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+              <td style="padding:0 8px 24px 8px;">
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td align="left" valign="middle">
-                      <img
-                        src="${logoUrl}"
-                        alt="HEAT"
-                        width="124"
-                        style="display:block;height:auto;max-height:36px;width:auto;border:0;outline:none;text-decoration:none;"
-                      />
+                    <td valign="middle">
+                      <img src="${logoUrl}" alt="" width="40" height="40" style="display:block;width:40px;height:40px;border:0;" />
                     </td>
-                    <td align="right" valign="middle">
-                      <span style="display:inline-block;padding:5px 10px;background-color:#151223;border:1px solid #252238;border-radius:3px;font-size:11px;font-weight:600;letter-spacing:0.6px;color:#A4B1CD;">
-                        ${badge}
-                      </span>
+                    <td valign="middle" style="padding-left:12px;font-family:${FONT};font-size:20px;font-weight:600;letter-spacing:-0.3px;color:#27282B;">
+                      HEAT
                     </td>
                   </tr>
                 </table>
               </td>
             </tr>
 
-            <!-- Content Body -->
+            <!-- Card -->
             <tr>
-              <td style="padding:32px 28px 28px 28px;">
-                <h1 style="margin:0 0 12px 0;font-size:22px;font-weight:700;line-height:1.3;letter-spacing:-0.3px;color:#00001C;">
+              <td bgcolor="#FFFFFF" style="padding:32px 24px;background-color:#FFFFFF;border:1px solid #E6E6E8;border-radius:28px;font-family:${FONT};">
+                <h1 style="margin:0 0 12px 0;font-size:28px;font-weight:500;line-height:1.2;letter-spacing:-0.6px;color:#27282B;">
                   ${heading}
                 </h1>
-                <p style="margin:0 0 26px 0;font-size:15px;line-height:1.65;color:#151223;">
+                <p style="margin:0 0 28px 0;font-size:16px;line-height:1.6;color:#54565B;">
                   ${intro}
                 </p>
 
-                <!-- Primary Rectangular CTA Button -->
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:28px;">
+                <!-- Button -->
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:12px;">
                   <tr>
-                    <td align="center">
+                    <td align="center" bgcolor="#27282B" style="background-color:#27282B;border-radius:28px;">
                       <a
                         href="${actionUrl}"
                         target="_blank"
                         rel="noopener noreferrer"
-                        style="display:block;width:100%;box-sizing:border-box;padding:14px 22px;background-color:#00001C;color:#FFFFFF;text-decoration:none;text-align:center;font-size:14px;font-weight:600;letter-spacing:0.2px;border-radius:4px;border:1px solid #00001C;"
+                        style="display:block;padding:16px 24px;font-family:${FONT};font-size:16px;font-weight:600;line-height:24px;color:#FFFFFF;text-align:center;text-decoration:none;border-radius:28px;"
                       >
                         ${actionLabel}
                       </a>
                     </td>
                   </tr>
                 </table>
+                <p style="margin:0 0 32px 0;font-size:14px;line-height:1.5;text-align:center;color:#64666B;">
+                  ${expiryNote}
+                </p>
 
-                <!-- Manual Security Token Box -->
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#EDF0F6;border:1px solid #C2CBE0;border-radius:4px;margin-bottom:22px;">
-                  <tr>
-                    <td style="padding:14px 16px;">
-                      <div style="font-size:11px;font-weight:600;color:#474747;margin-bottom:6px;">
-                        Manual verification token
-                      </div>
-                      <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;word-break:break-all;color:#00001C;line-height:1.5;font-weight:600;">
-                        ${rawToken}
-                      </div>
-                    </td>
-                  </tr>
-                </table>
-
-                <!-- Fallback Link -->
-                <p style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#474747;">
+                <!-- Fallback link and token -->
+                <p style="margin:0 0 4px 0;font-size:14px;line-height:1.5;color:#54565B;">
                   Button not working? Paste this link into your browser:
                 </p>
-                <p style="margin:0 0 24px 0;font-size:12px;line-height:1.5;word-break:break-all;">
-                  <a href="${actionUrl}" style="color:#00001C;font-weight:500;text-decoration:underline;">${actionUrl}</a>
+                <p style="margin:0 0 20px 0;font-size:14px;line-height:1.5;word-break:break-all;">
+                  <a href="${actionUrl}" style="color:#1967D2;text-decoration:underline;">${actionUrl}</a>
                 </p>
-
-                <!-- Security & Expiry Notice -->
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid #E2E7F1;padding-top:18px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td style="font-size:12px;line-height:1.6;color:#474747;">
-                      <strong style="color:#151223;">Security note:</strong> ${expiryNote}<br />
-                      ${footerNote}
+                    <td bgcolor="#F1F1F2" style="padding:14px 18px;background-color:#F1F1F2;border-radius:18px;">
+                      <div style="margin-bottom:4px;font-family:${FONT};font-size:14px;line-height:1.5;color:#54565B;">
+                        ${tokenLabel}
+                      </div>
+                      <div style="font-family:${MONO};font-size:13px;line-height:1.5;word-break:break-all;color:#27282B;">
+                        ${rawToken}
+                      </div>
                     </td>
                   </tr>
                 </table>
@@ -114,8 +102,9 @@ function buildBaseEmailHtml({
 
             <!-- Footer -->
             <tr>
-              <td style="padding:16px 28px;background-color:#E2E7F1;border-top:1px solid #C2CBE0;text-align:center;font-size:12px;color:#474747;">
-                &copy; 2026 HEAT Personal Finance &middot; Mete &#350;irin
+              <td style="padding:24px 8px 0 8px;font-family:${FONT};font-size:14px;line-height:1.6;color:#64666B;">
+                ${footerNote}<br />
+                &copy; 2026 HEAT &middot; Mete &#350;irin
               </td>
             </tr>
           </table>
@@ -128,13 +117,13 @@ function buildBaseEmailHtml({
 
 export function getSignUpVerificationTemplate({ verifyLink, rawToken, logoUrl = "cid:heat_logo" }) {
   const html = buildBaseEmailHtml({
-    preheader: "Confirm your email address to activate your HEAT workspace.",
-    badge: "Account verification",
+    preheader: "One tap and your HEAT account is ready.",
     heading: "Confirm your email address",
     intro:
-      "Welcome to HEAT. Confirm your email address below to activate your personal finance workspace and start tracking your monthly budget, spendings, and recurring subscriptions.",
+      "Welcome to HEAT. Confirm your address to start tracking your monthly budget, spendings and subscriptions.",
     actionLabel: "Verify email address",
     actionUrl: verifyLink,
+    tokenLabel: "Verification token",
     rawToken,
     expiryNote: "This verification link expires in 24 hours.",
     footerNote: "If you did not create a HEAT account, you can safely disregard this message.",
@@ -158,12 +147,12 @@ export function getSignUpVerificationTemplate({ verifyLink, rawToken, logoUrl = 
 export function getPasswordResetTemplate({ resetLink, resetToken, logoUrl = "cid:heat_logo" }) {
   const html = buildBaseEmailHtml({
     preheader: "Reset your HEAT account password.",
-    badge: "Password reset",
     heading: "Reset your password",
     intro:
-      "We received a request to reset the password for your HEAT account. Use the button below to choose a new password and secure your session.",
+      "We received a request to reset the password for your HEAT account. Choose a new one to get back in.",
     actionLabel: "Choose a new password",
     actionUrl: resetLink,
+    tokenLabel: "Reset token",
     rawToken: resetToken,
     expiryNote: "This password reset link expires in 30 minutes.",
     footerNote:

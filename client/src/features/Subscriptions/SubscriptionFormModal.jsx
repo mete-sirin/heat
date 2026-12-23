@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  RENT_CATEGORY,
   SUBSCRIPTION_CATEGORIES,
   createSubscriptionFormSchema,
   editSubscriptionFormSchema,
@@ -37,7 +38,7 @@ import CategoryIcon from "../../ui/CategoryIcon";
 import ChipGroup from "../../ui/ChipGroup";
 import DeleteAction from "../../ui/DeleteAction";
 
-const CATEGORY_OPTIONS = SUBSCRIPTION_CATEGORIES.map((category) => ({
+const CATEGORY_OPTIONS = [...SUBSCRIPTION_CATEGORIES, RENT_CATEGORY].map((category) => ({
   value: category,
   label: category,
   icon: <CategoryIcon category={category} className="h-4 w-4" />,
@@ -45,7 +46,32 @@ const CATEGORY_OPTIONS = SUBSCRIPTION_CATEGORIES.map((category) => ({
 
 const CYCLE_PRESETS = [7, 30, 365];
 
-export default function SubscriptionFormModal({ isOpen, onClose, editingSubscription = null }) {
+const SUBSCRIPTION_TEXT = {
+  noun: "subscription",
+  amount: "Amount per cycle",
+  name: "Service name",
+  namePlaceholder: "Spotify, Netflix, iCloud",
+  cycle: "Renews every",
+  startDate: "First billing date",
+  startDateHint: "Renewals are counted from this date.",
+};
+
+const RENT_TEXT = {
+  noun: "rent",
+  amount: "Rent per cycle",
+  name: "Name",
+  namePlaceholder: "Flat, office, parking",
+  cycle: "Paid every",
+  startDate: "First payment date",
+  startDateHint: "Payments are counted from this date.",
+};
+
+export default function SubscriptionFormModal({
+  isOpen,
+  onClose,
+  editingSubscription = null,
+  isNewRent = false,
+}) {
   const isEditing = Boolean(editingSubscription);
   const queryClient = useQueryClient();
 
@@ -59,6 +85,9 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
       subscriptionCategory: "Streaming",
     },
   });
+
+  const category = useWatch({ control: form.control, name: "subscriptionCategory" });
+  const text = category === RENT_CATEGORY ? RENT_TEXT : SUBSCRIPTION_TEXT;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -85,14 +114,14 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
       });
     } else {
       form.reset({
-        subscriptionName: "",
+        subscriptionName: isNewRent ? "Rent" : "",
         amount: "",
         length: 30,
         startDate: getTodayIsoDate(),
-        subscriptionCategory: "Streaming",
+        subscriptionCategory: isNewRent ? RENT_CATEGORY : "Streaming",
       });
     }
-  }, [isOpen, editingSubscription, form]);
+  }, [isOpen, editingSubscription, isNewRent, form]);
 
   const refreshSubscriptions = () =>
     Promise.all([
@@ -166,9 +195,9 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
     >
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>{isEditing ? "Edit subscription" : "Add subscription"}</DrawerTitle>
+          <DrawerTitle>{`${isEditing ? "Edit" : "Add"} ${text.noun}`}</DrawerTitle>
           <DrawerDescription className="sr-only">
-            Amount, service name, category, billing cycle and first billing date.
+            Amount, name, category, cycle in days and first payment date.
           </DrawerDescription>
         </DrawerHeader>
 
@@ -180,45 +209,47 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
             noValidate
             className="flex flex-col gap-5"
           >
-            <AmountField control={form.control} label="Amount per cycle" />
+            <AmountField control={form.control} label={text.amount} />
 
             <FormField
               control={form.control}
               name="subscriptionName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Service name</FormLabel>
+                  <FormLabel>{text.name}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Spotify, Netflix, iCloud" {...field} />
+                    <Input placeholder={text.namePlaceholder} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <FormField
-              control={form.control}
-              name="subscriptionCategory"
-              render={({ field }) => (
-                <FormItem>
-                  <span className="text-sm font-medium text-fg">Category</span>
-                  <ChipGroup
-                    label="Category"
-                    options={CATEGORY_OPTIONS}
-                    value={field.value}
-                    onChange={field.onChange}
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {!isNewRent && (
+              <FormField
+                control={form.control}
+                name="subscriptionCategory"
+                render={({ field }) => (
+                  <FormItem>
+                    <span className="text-sm font-medium text-fg">Category</span>
+                    <ChipGroup
+                      label="Category"
+                      options={CATEGORY_OPTIONS}
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             <FormField
               control={form.control}
               name="length"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Renews every</FormLabel>
+                  <FormLabel>{text.cycle}</FormLabel>
                   <div className="flex items-center gap-2">
                     <div className="relative min-w-0 flex-1">
                       <FormControl>
@@ -261,11 +292,11 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
               name="startDate"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>First billing date</FormLabel>
+                  <FormLabel>{text.startDate}</FormLabel>
                   <FormControl>
                     <Input type="date" {...field} />
                   </FormControl>
-                  <FormDescription>Renewals are counted from this date.</FormDescription>
+                  <FormDescription>{text.startDateHint}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -279,13 +310,13 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
                 disabled={deleteMutation.isPending}
                 className="w-full"
               >
-                {isEditing ? "Save changes" : "Add subscription"}
+                {isEditing ? "Save changes" : `Add ${text.noun}`}
               </Button>
               {isEditing && (
                 <DeleteAction
                   key={editingSubscription.id}
-                  label="Delete subscription"
-                  question="Delete this subscription for good?"
+                  label={`Delete ${text.noun}`}
+                  question={`Delete this ${text.noun} for good?`}
                   isDeleting={deleteMutation.isPending}
                   onDelete={() => deleteMutation.mutate(editingSubscription.id)}
                 />

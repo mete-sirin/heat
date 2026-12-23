@@ -20,29 +20,28 @@ function NavItem({ item }) {
   );
 }
 
-/** Phone and tablet navigation, with the add button under the thumb. */
+/** Phone and tablet navigation, with the add button floating above it under the thumb. */
 export default function BottomNav({ addLabel, onAdd }) {
   return (
-    <nav
-      aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-app/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
-    >
-      <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-1.5 py-1.5">
-        {NAV_ITEMS.slice(0, 2).map((item) => (
-          <NavItem key={item.to} item={item} />
-        ))}
-        <button
-          type="button"
-          onClick={onAdd}
-          aria-label={addLabel}
-          className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-fg transition-transform active:scale-95"
-        >
-          <Icon name="plus" strokeWidth={2} />
-        </button>
-        {NAV_ITEMS.slice(2).map((item) => (
-          <NavItem key={item.to} item={item} />
-        ))}
-      </div>
-    </nav>
+    <>
+      <button
+        type="button"
+        onClick={onAdd}
+        aria-label={addLabel}
+        className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-fg shadow-lg shadow-black/15 transition-transform active:scale-95 lg:hidden"
+      >
+        <Icon name="plus" strokeWidth={2} />
+      </button>
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-app/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-1.5 py-1.5">
+          {NAV_ITEMS.map((item) => (
+            <NavItem key={item.to} item={item} />
+          ))}
+        </div>
+      </nav>
+    </>
   );
 }

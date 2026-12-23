@@ -463,7 +463,8 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ### 3.1 Get Subscriptions List
 * **Address:** `GET /api/v1/subscriptions`
 * **Query Parameters (all optional):**
-  * `subscription_category`: Filter by category
+  * `subscription_category`: Filter by category (the Rent page uses `Rent`)
+  * `exclude_category`: Leave out one category (the Subscriptions page leaves out `Rent`)
   * `amount_gte`: Minimum amount
   * `amount_lte`: Maximum amount
   * `sort`: `subscription_category` | `amount` | `start_date` (Default: `amount`)

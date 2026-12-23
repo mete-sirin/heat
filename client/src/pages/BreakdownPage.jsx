@@ -276,7 +276,7 @@ export default function BreakdownPage() {
             {formatMoney(totalOneOff)} spendings
             <br className="sm:hidden" />
             <span className="hidden sm:inline"> · </span>
-            {formatMoney(totalRecurring)} subscriptions
+            {formatMoney(totalRecurring)} rent and subscriptions
           </p>
         </section>
 
@@ -303,7 +303,7 @@ export default function BreakdownPage() {
                       <span className="truncate">
                         {item.entries} {item.entries === 1 ? "entry" : "entries"}
                         {item.subscriptionsTotal > 0 && item.spendingsTotal > 0
-                          ? `, ${formatMoney(item.subscriptionsTotal)} from subscriptions`
+                          ? `, ${formatMoney(item.subscriptionsTotal)} recurring`
                           : ""}
                       </span>
                       <span className="shrink-0 tabular-nums">{item.share.toFixed(1)}%</span>
@@ -319,7 +319,7 @@ export default function BreakdownPage() {
             {methods.length === 0 ? (
               <EmptyState
                 title="No spendings in this period"
-                hint="Subscriptions are not split by payment method."
+                hint="Rent and subscriptions are not split by payment method."
               />
             ) : (
               <div className="rounded-3xl border border-border bg-surface p-5 sm:p-6">
@@ -356,8 +356,8 @@ export default function BreakdownPage() {
                   ))}
                 </ul>
                 <p className="num-meta mt-5 border-t border-border pt-4">
-                  {totalEntries} one-off {totalEntries === 1 ? "payment" : "payments"}. Subscriptions
-                  are not included.
+                  {totalEntries} one-off {totalEntries === 1 ? "payment" : "payments"}. Rent and
+                  subscriptions are not included.
                 </p>
               </div>
             )}

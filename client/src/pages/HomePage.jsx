@@ -1,5 +1,6 @@
 import { Link, useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { isRent } from "../schemas/subscriptionSchemas";
 import { getSummary } from "../services/summaryService";
 import {
   formatDayLabel,
@@ -136,7 +137,7 @@ function HomePage() {
 
         <section className="flex min-w-0 flex-col gap-2">
           <SectionHeader
-            title="Subscriptions"
+            title={subscriptions.some(isRent) ? "Rent and subscriptions" : "Subscriptions"}
             to={subscriptions.length > 0 ? "/subscriptions" : null}
             linkLabel="See all"
           />
@@ -153,7 +154,7 @@ function HomePage() {
                   key={sub.id}
                   category={sub.subscription_category}
                   title={sub.subscription_name}
-                  meta={`Renews ${formatShortDate(sub.next_billing_date)}`}
+                  meta={`${isRent(sub) ? "Due" : "Renews"} ${formatShortDate(sub.next_billing_date)}`}
                   amount={sub.amount}
                   onClick={() => openSubscription(sub)}
                 />
