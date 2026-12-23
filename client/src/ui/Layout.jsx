@@ -28,10 +28,18 @@ function Layout() {
   // Pages reach these through useOutletContext(). Pass a row to edit it, nothing to add one.
   const openSpending = (item = null) => setSpendingModal({ open: true, item });
   const openSubscription = (item = null) => setSubscriptionModal({ open: true, item });
+  // Rent is a subscription too, so editing one goes through openSubscription
+  const openNewRent = () => setSubscriptionModal({ open: true, item: null, isNewRent: true });
 
-  const addsSubscription = location.pathname.startsWith("/subscriptions");
-  const addLabel = addsSubscription ? "Add subscription" : "Add spending";
-  const handleAdd = () => (addsSubscription ? openSubscription() : openSpending());
+  let addLabel = "Add spending";
+  let handleAdd = () => openSpending();
+  if (location.pathname.startsWith("/subscriptions")) {
+    addLabel = "Add subscription";
+    handleAdd = () => openSubscription();
+  } else if (location.pathname.startsWith("/rent")) {
+    addLabel = "Add rent";
+    handleAdd = openNewRent;
+  }
 
   return (
     <div className="min-h-dvh w-full bg-app text-fg lg:flex">
@@ -47,9 +55,9 @@ function Layout() {
           </Link>
         </header>
 
-        <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-6 lg:max-w-5xl lg:px-10 lg:pb-16 lg:pt-10">
+        <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-[calc(10.5rem+env(safe-area-inset-bottom))] pt-6 lg:max-w-5xl lg:px-10 lg:pb-16 lg:pt-10">
           <Suspense fallback={<PageLoader label="Loading page" />}>
-            <Outlet context={{ openSpending, openSubscription }} />
+            <Outlet context={{ openSpending, openSubscription, openNewRent }} />
           </Suspense>
         </main>
       </div>
@@ -65,6 +73,7 @@ function Layout() {
       <SubscriptionFormModal
         isOpen={subscriptionModal.open}
         editingSubscription={subscriptionModal.item}
+        isNewRent={Boolean(subscriptionModal.isNewRent)}
         onClose={() => setSubscriptionModal((prev) => ({ ...prev, open: false }))}
       />
     </div>

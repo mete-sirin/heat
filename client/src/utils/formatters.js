@@ -105,6 +105,18 @@ export function formatDayLabel(dateStr) {
   return `${weekday}, ${formatShortDate(dateStr)}`;
 }
 
+/** Days from today: "today", "tomorrow" or "in 9 days". Past dates count as today. */
+export function formatDaysUntil(dateStr) {
+  const date = parseLocalDate(dateStr);
+  if (!date) return "";
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((date - today) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "tomorrow";
+  return `in ${days} days`;
+}
+
 /** "2026-12-21 14:32:00" -> "14:32" */
 export function formatTime(dateStr) {
   return String(dateStr ?? "").match(/\s(\d{2}:\d{2})/)?.[1] ?? "";

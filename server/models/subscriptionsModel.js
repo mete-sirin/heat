@@ -5,6 +5,7 @@ import {
   formatCreatedAtForUser,
   getNextBillingDate,
   getTodayForUser,
+  isRent,
   sanitizeSubscriptionInput,
 } from "../utils/helperFunctions.js";
 
@@ -13,6 +14,10 @@ async function getSubscriptions(userId, queryObj, userTimezone) {
     subscription_category: {
       column: "subscription_category",
       op: "=",
+    },
+    exclude_category: {
+      column: "subscription_category",
+      op: "!=",
     },
     amount_gte: {
       column: "amount",
@@ -116,7 +121,7 @@ async function updateSubscription(
     userId,
   );
   const getSubscriptionQuery =
-    "select amount, start_date, length, next_billing_date from subscriptions where id = ? and user_id = ?";
+    "select amount, subscription_category, start_date, length, next_billing_date from subscriptions where id = ? and user_id = ?";
   const updateBalanceQuery =
     "update users set balance = balance + ? where id = ?";
   const selectUserBalanceQuery = "select balance from users where id = ?";
@@ -136,13 +141,22 @@ async function updateSubscription(
     // The client sends these fields on every edit, so compare them with the stored values
     const startDate = subscriptionObj.startDate ?? current.start_date;
     const length = subscriptionObj.length ?? current.length;
+    const category =
+      subscriptionObj.subscriptionCategory ?? current.subscription_category;
     const billingCycleHasChanged =
-      startDate !== current.start_date || length !== current.length;
+      startDate !== current.start_date ||
+      length !== current.length ||
+      isRent(category) !== isRent(current.subscription_category);
     const today = getTodayForUser(userTimeZone);
 
     let updatedNextBillingDate;
     if (billingCycleHasChanged) {
-      updatedNextBillingDate = getNextBillingDate(startDate, length, today);
+      updatedNextBillingDate = getNextBillingDate(
+        startDate,
+        length,
+        today,
+        category,
+      );
       await connection.execute(
         "update subscriptions set next_billing_date = ? where id = ? and user_id = ?",
         [updatedNextBillingDate, subscriptionId, userId],
@@ -195,7 +209,12 @@ async function uploadSubscription(subscriptionObj, userId, userTimeZone) {
 
   const category = subscriptionCategory ?? "Generic";
   const today = getTodayForUser(userTimeZone);
-  const nextBillingDateValue = getNextBillingDate(startDate, length, today);
+  const nextBillingDateValue = getNextBillingDate(
+    startDate,
+    length,
+    today,
+    category,
+  );
   const insertSubscriptionValues = [
     subscriptionName,
     category,

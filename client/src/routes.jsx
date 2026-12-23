@@ -50,6 +50,10 @@ const router = createBrowserRouter([
         Component: lazy(() => import("./pages/SubscriptionsPage")),
       },
       {
+        path: "rent",
+        Component: lazy(() => import("./pages/RentPage")),
+      },
+      {
         path: "breakdown",
         Component: lazy(() => import("./pages/BreakdownPage")),
       },

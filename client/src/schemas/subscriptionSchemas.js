@@ -23,12 +23,20 @@ export const SUBSCRIPTION_CATEGORIES = [
   "Generic",
 ];
 
+// Rent is stored as a subscription with this category and has its own page.
+export const RENT_CATEGORY = "Rent";
+
+export function isRent(subscription) {
+  const category = subscription?.subscription_category ?? "";
+  return category.trim().toLowerCase() === RENT_CATEGORY.toLowerCase();
+}
+
 export const createSubscriptionFormSchema = z.object({
   subscriptionName: z
     .string()
     .trim()
-    .min(1, "Subscription name is required.")
-    .max(120, "Subscription name is too long."),
+    .min(1, "Enter a name.")
+    .max(120, "This name is too long."),
   amount: positiveCurrencyAmount("Enter an amount greater than ₺0."),
   length: positiveDaysSchema,
   startDate: z
@@ -43,8 +51,8 @@ export const editSubscriptionFormSchema = z.object({
   subscriptionName: z
     .string()
     .trim()
-    .min(1, "Subscription name is required.")
-    .max(120, "Subscription name is too long."),
+    .min(1, "Enter a name.")
+    .max(120, "This name is too long."),
   amount: positiveCurrencyAmount("Enter an amount greater than ₺0."),
   length: positiveDaysSchema,
   startDate: z

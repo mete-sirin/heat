@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useOutletContext } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getSubscriptions } from "../services/subscriptionsService";
-import { SUBSCRIPTION_CATEGORIES } from "../schemas/subscriptionSchemas";
+import { RENT_CATEGORY, SUBSCRIPTION_CATEGORIES } from "../schemas/subscriptionSchemas";
 import { formatCycle, formatMoney, formatShortDate } from "../utils/formatters";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
@@ -16,6 +16,7 @@ import Pagination from "../ui/Pagination";
 
 const INITIAL_FILTERS = {
   subscription_category: "",
+  exclude_category: RENT_CATEGORY,
   amount_gte: "",
   amount_lte: "",
   sort: "amount",

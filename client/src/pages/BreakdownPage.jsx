@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { isRent } from "../schemas/subscriptionSchemas";
 import { getBreakdown } from "../services/summaryService";
 import {
   capitalize,
@@ -43,6 +44,14 @@ function parseDateOnly(dateStr) {
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
+// Same rule as the server: the day of the start date, or the last day of a shorter month
+function addMonths(date, months) {
+  const year = date.getFullYear();
+  const month = date.getMonth() + months;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  return new Date(year, month, Math.min(date.getDate(), daysInMonth));
+}
+
 function getSubscriptionCyclesInWindow(sub, startDateStr, endDateStr) {
   const startWindow = parseDateOnly(startDateStr);
   const endWindow = parseDateOnly(endDateStr);
@@ -57,6 +66,14 @@ function getSubscriptionCyclesInWindow(sub, startDateStr, endDateStr) {
   // Never bill for periods before the subscription's first billing date
   if (subStart > effectiveEnd) {
     return 0;
+  }
+
+  if (isRent(sub)) {
+    let payments = 0;
+    for (let i = 0; addMonths(subStart, i) <= effectiveEnd; i++) {
+      if (addMonths(subStart, i) >= startWindow) payments += 1;
+    }
+    return payments;
   }
 
   const cycleDays = Math.max(1, Number(sub.length) || 30);
@@ -276,7 +293,7 @@ export default function BreakdownPage() {
             {formatMoney(totalOneOff)} spendings
             <br className="sm:hidden" />
             <span className="hidden sm:inline"> · </span>
-            {formatMoney(totalRecurring)} subscriptions
+            {formatMoney(totalRecurring)} rent and subscriptions
           </p>
         </section>
 
@@ -303,7 +320,7 @@ export default function BreakdownPage() {
                       <span className="truncate">
                         {item.entries} {item.entries === 1 ? "entry" : "entries"}
                         {item.subscriptionsTotal > 0 && item.spendingsTotal > 0
-                          ? `, ${formatMoney(item.subscriptionsTotal)} from subscriptions`
+                          ? `, ${formatMoney(item.subscriptionsTotal)} recurring`
                           : ""}
                       </span>
                       <span className="shrink-0 tabular-nums">{item.share.toFixed(1)}%</span>
@@ -319,7 +336,7 @@ export default function BreakdownPage() {
             {methods.length === 0 ? (
               <EmptyState
                 title="No spendings in this period"
-                hint="Subscriptions are not split by payment method."
+                hint="Rent and subscriptions are not split by payment method."
               />
             ) : (
               <div className="rounded-3xl border border-border bg-surface p-5 sm:p-6">
@@ -356,8 +373,8 @@ export default function BreakdownPage() {
                   ))}
                 </ul>
                 <p className="num-meta mt-5 border-t border-border pt-4">
-                  {totalEntries} one-off {totalEntries === 1 ? "payment" : "payments"}. Subscriptions
-                  are not included.
+                  {totalEntries} one-off {totalEntries === 1 ? "payment" : "payments"}. Rent and
+                  subscriptions are not included.
                 </p>
               </div>
             )}

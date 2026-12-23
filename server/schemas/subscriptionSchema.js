@@ -26,6 +26,7 @@ const updateSubscriptionSchema = z
 
 const getSubscriptionQuerySchema = z.object({
   subscription_category: z.string().trim().min(1, "Subscription category must be at least 1 character long").optional(),
+  exclude_category: z.string().trim().min(1, "Excluded category must be at least 1 character long").optional(),
   amount_gte: z.coerce.number().optional(),
   amount_lte: z.coerce.number().optional(),
   sort: z.enum(["subscription_category", "amount", "start_date"]).default("amount"),
