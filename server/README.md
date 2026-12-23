@@ -29,7 +29,7 @@
 - **Server:** Unmanaged Ubuntu 24.04 LTS VPS on Hetzner Cloud.
 - **SSH Hardening:** Key-only authentication (Ed25519), password authentication disabled, and direct root login disabled.
 - **UFW Firewall:** Only ports `22` (SSH), `80` (HTTP), and `443` (HTTPS) are exposed. MySQL (`3306`) and the Node app (`3000`) are bound strictly to `127.0.0.1`.
-- **Process Supervisor:** `systemd` manages the Node service (`heat.service`), ensuring automatic restarts on failure and zero-downtime boots.
+- **Process Supervisor:** `systemd` manages the Node service (`heat-api.service`), ensuring automatic restarts on failure and zero-downtime boots.
 - **Automated Backups:** A nightly cron runs [`scripts/backup.sh`](../scripts/backup.sh) at 03:00 UTC. It dumps MySQL with `--single-transaction`, compresses it, applies a 14-day retention policy, and sends an alert email via Resend if the backup fails.
 
 ---
