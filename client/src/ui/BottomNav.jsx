@@ -1,119 +1,46 @@
 import { NavLink } from "react-router";
+import Icon from "./Icon";
+import { NAV_ITEMS } from "./navItems";
 
-const NAV_ITEMS = [
-  {
-    to: "/home",
-    label: "Summary",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      >
-        <rect x="3" y="3" width="7" height="9" rx="1" />
-        <rect x="14" y="3" width="7" height="5" rx="1" />
-        <rect x="14" y="12" width="7" height="9" rx="1" />
-        <rect x="3" y="16" width="7" height="5" rx="1" />
-      </svg>
-    ),
-  },
-  {
-    to: "/spendings",
-    label: "Spendings",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      >
-        <path d="M4 7h16M4 12h16M4 17h10" strokeLinecap="square" />
-      </svg>
-    ),
-  },
-  {
-    to: "/subscriptions",
-    label: "Recurring",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      >
-        <rect x="3" y="4" width="18" height="17" rx="1" />
-        <path d="M16 2v4M8 2v4M3 10h18" strokeLinecap="square" />
-      </svg>
-    ),
-  },
-  {
-    to: "/breakdown",
-    label: "Breakdown",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z"
-        />
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z"
-        />
-      </svg>
-    ),
-  },
-  {
-    to: "/settings",
-    label: "Settings",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      >
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" strokeLinecap="square" />
-      </svg>
-    ),
-  },
-];
+function NavItem({ item }) {
+  return (
+    <NavLink
+      to={item.to}
+      className={({ isActive }) =>
+        `group flex select-none flex-col items-center gap-1 rounded-2xl py-1.5 text-[0.6875rem] font-medium transition-colors focus-visible:-outline-offset-2 ${
+          isActive ? "text-fg" : "text-fg-muted"
+        }`
+      }
+    >
+      <span className="flex h-8 w-14 items-center justify-center rounded-full transition-colors group-aria-[current=page]:bg-accent-soft">
+        <Icon name={item.icon} />
+      </span>
+      {item.label}
+    </NavLink>
+  );
+}
 
-export default function BottomNav() {
+/** Phone and tablet navigation, with the add button under the thumb. */
+export default function BottomNav({ addLabel, onAdd }) {
   return (
     <nav
-      aria-label="Primary Bottom Navigation"
-      className="fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-border"
+      aria-label="Primary"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-app/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
     >
-      <div className="max-w-2xl mx-auto grid grid-cols-5">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold tracking-wide border-t-2 transition-colors select-none ${
-                isActive
-                  ? "border-primary bg-surface-alt text-fg"
-                  : "border-transparent text-fg-muted hover:text-fg-secondary"
-              }`
-            }
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </NavLink>
+      <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-1.5 py-1.5">
+        {NAV_ITEMS.slice(0, 2).map((item) => (
+          <NavItem key={item.to} item={item} />
+        ))}
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={addLabel}
+          className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-fg transition-transform active:scale-95"
+        >
+          <Icon name="plus" strokeWidth={2} />
+        </button>
+        {NAV_ITEMS.slice(2).map((item) => (
+          <NavItem key={item.to} item={item} />
         ))}
       </div>
     </nav>

@@ -1,57 +1,72 @@
-import { Suspense } from "react";
-import { Navigate, Outlet, useLocation } from "react-router";
+import { Suspense, useState } from "react";
+import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "../hooks/useAuth";
-import Header from "./Header";
+import SpendingFormModal from "../features/Spendings/SpendingFormModal";
+import SubscriptionFormModal from "../features/Subscriptions/SubscriptionFormModal";
+import Avatar from "./Avatar";
 import BottomNav from "./BottomNav";
+import Logo from "./Logo";
+import PageLoader from "./PageLoader";
+import Sidebar from "./Sidebar";
+
+const CLOSED = { open: false, item: null };
 
 function Layout() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
+  const [spendingModal, setSpendingModal] = useState(CLOSED);
+  const [subscriptionModal, setSubscriptionModal] = useState(CLOSED);
 
   if (isLoading) {
-    return (
-      <div className="min-h-dvh w-full bg-app text-fg flex flex-col items-center justify-center p-4">
-        <div className="bg-surface border border-border rounded-md px-6 py-5 flex items-center gap-3">
-          <svg className="h-5 w-5 animate-spin text-primary" viewBox="0 0 24 24" fill="none">
-            <circle
-              className="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              strokeWidth="3"
-            />
-            <path
-              className="opacity-85"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"
-            />
-          </svg>
-          <span className="text-sm font-medium text-fg-secondary">Loading workspace...</span>
-        </div>
-      </div>
-    );
+    return <PageLoader fullScreen label="Loading your account" />;
   }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  // Pages reach these through useOutletContext(). Pass a row to edit it, nothing to add one.
+  const openSpending = (item = null) => setSpendingModal({ open: true, item });
+  const openSubscription = (item = null) => setSubscriptionModal({ open: true, item });
+
+  const addsSubscription = location.pathname.startsWith("/subscriptions");
+  const addLabel = addsSubscription ? "Add subscription" : "Add spending";
+  const handleAdd = () => (addsSubscription ? openSubscription() : openSpending());
+
   return (
-    <div className="min-h-dvh w-full bg-app text-fg flex flex-col">
-      <Header />
-      <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-4 pb-24">
-        <Suspense
-          fallback={
-            <div className="py-16 text-center text-xs font-medium text-muted-foreground">
-              Loading...
-            </div>
-          }
-        >
-          <Outlet />
-        </Suspense>
-      </main>
-      <BottomNav />
+    <div className="min-h-dvh w-full bg-app text-fg lg:flex">
+      <Sidebar user={user} addLabel={addLabel} onAdd={handleAdd} />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="mx-auto flex w-full max-w-2xl items-center justify-between px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] lg:hidden">
+          <Link to="/home" aria-label="HEAT home" className="rounded-xl">
+            <Logo />
+          </Link>
+          <Link to="/settings" aria-label="Settings" className="rounded-full">
+            <Avatar user={user} />
+          </Link>
+        </header>
+
+        <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-6 lg:max-w-5xl lg:px-10 lg:pb-16 lg:pt-10">
+          <Suspense fallback={<PageLoader label="Loading page" />}>
+            <Outlet context={{ openSpending, openSubscription }} />
+          </Suspense>
+        </main>
+      </div>
+
+      <BottomNav addLabel={addLabel} onAdd={handleAdd} />
+
+      {/* Closing keeps the item, so the title does not change while the sheet slides away */}
+      <SpendingFormModal
+        isOpen={spendingModal.open}
+        editingSpending={spendingModal.item}
+        onClose={() => setSpendingModal((prev) => ({ ...prev, open: false }))}
+      />
+      <SubscriptionFormModal
+        isOpen={subscriptionModal.open}
+        editingSubscription={subscriptionModal.item}
+        onClose={() => setSubscriptionModal((prev) => ({ ...prev, open: false }))}
+      />
     </div>
   );
 }

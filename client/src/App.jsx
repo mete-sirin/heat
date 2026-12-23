@@ -3,6 +3,7 @@ import { RouterProvider } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "./context/AuthContext";
 import router from "./routes";
+import PageLoader from "./ui/PageLoader";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -17,7 +18,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Suspense fallback={<div className="min-h-dvh w-full bg-app" />}>
+        <Suspense fallback={<PageLoader fullScreen label="Loading page" />}>
           <RouterProvider router={router} />
         </Suspense>
       </AuthProvider>

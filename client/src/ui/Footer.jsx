@@ -1,6 +1,6 @@
 function Footer() {
   return (
-    <footer className="w-full py-4 px-4 text-xs text-fg-muted border-t border-border text-center select-none">
+    <footer className="w-full px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6 text-center text-xs text-fg-muted">
       © 2026 Mete Şirin · HEAT. All rights reserved.
     </footer>
   );

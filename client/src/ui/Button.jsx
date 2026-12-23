@@ -1,3 +1,20 @@
+import { cn } from "../lib/utils";
+import BouncingDots from "./BouncingDots";
+
+const VARIANTS = {
+  primary: "bg-primary text-primary-fg hover:bg-primary-hover",
+  secondary: "bg-surface-alt text-fg hover:bg-border",
+  outline: "border border-border-strong bg-transparent text-fg hover:bg-surface-alt",
+  danger: "bg-error-bg text-error hover:bg-error hover:text-surface",
+  ghost: "bg-transparent text-fg-secondary hover:bg-surface-alt hover:text-fg",
+};
+
+const SIZES = {
+  sm: "min-h-10 px-4 text-sm",
+  md: "min-h-12 px-5 text-base",
+  lg: "min-h-14 px-6 text-base",
+};
+
 export default function Button({
   children,
   type = "button",
@@ -8,53 +25,29 @@ export default function Button({
   className = "",
   ...props
 }) {
-  const baseStyles =
-    "inline-flex items-center justify-center gap-2 font-medium rounded-md border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none";
-
-  const variants = {
-    primary: "bg-primary text-primary-fg border-primary hover:bg-primary-hover",
-    secondary: "bg-surface-alt text-fg border-border hover:border-fg-secondary",
-    accent: "bg-accent text-ink-black border-accent hover:opacity-90 font-semibold",
-    danger: "bg-error-bg text-error border-error hover:bg-error hover:text-ink-black",
-    ghost: "bg-transparent text-fg-secondary border-transparent hover:bg-surface-alt hover:text-fg",
-  };
-
-  const sizes = {
-    sm: "px-3 py-1.5 text-xs min-h-[34px]",
-    md: "px-4 py-2.5 text-sm min-h-[42px]",
-    lg: "px-5 py-3 text-base min-h-[46px]",
-  };
-
   return (
     <button
       type={type}
       disabled={disabled || isLoading}
-      className={`${baseStyles} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`}
+      aria-busy={isLoading || undefined}
+      className={cn(
+        "relative inline-flex select-none items-center justify-center gap-2 rounded-full font-medium transition-[background-color,color,transform] active:scale-[0.98] disabled:cursor-not-allowed",
+        !isLoading && "disabled:opacity-45",
+        VARIANTS[variant] || VARIANTS.primary,
+        SIZES[size] || SIZES.md,
+        className,
+      )}
       {...props}
     >
+      {/* The label keeps its space while loading so the button does not resize */}
+      <span className={`inline-flex items-center gap-2 ${isLoading ? "opacity-0" : ""}`}>
+        {children}
+      </span>
       {isLoading && (
-        <svg
-          className="h-4 w-4 animate-spin shrink-0"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-        >
-          <circle
-            className="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            strokeWidth="3"
-          />
-          <path
-            className="opacity-85"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"
-          />
-        </svg>
+        <span className="absolute inset-0 flex items-center justify-center">
+          <BouncingDots size="sm" />
+        </span>
       )}
-      {children}
     </button>
   );
 }

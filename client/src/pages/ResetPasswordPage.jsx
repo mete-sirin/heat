@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { resetPasswordSchema } from "../schemas/authSchemas";
 import { resetPasswordWithToken } from "../services/authService";
+import Alert from "../ui/Alert";
 import AuthShell from "../ui/AuthShell";
 import FormField, { inputBaseClasses } from "../ui/FormField";
 import Button from "../ui/Button";
@@ -55,10 +56,8 @@ export default function ResetPasswordPage() {
         title="Password updated"
         subtitle="Your account password has been successfully changed."
       >
-        <div className="flex flex-col gap-4">
-          <div className="p-3.5 rounded-md bg-success-bg border border-success text-success text-xs font-medium">
-            {resetMutation.data?.message || "Account password has been successfully changed."}
-          </div>
+        <div className="flex flex-col gap-5">
+          <Alert tone="success">{resetMutation.data?.message || "Account password has been successfully changed."}</Alert>
           <Link to="/login" className="w-full">
             <Button size="lg" className="w-full">
               Proceed to log in
@@ -72,15 +71,10 @@ export default function ResetPasswordPage() {
   return (
     <AuthShell title="Reset password" subtitle="Choose a new password for your HEAT account.">
       {resetMutation.error && (
-        <div
-          role="alert"
-          className="mb-4 p-3 rounded-md bg-error-bg border border-error text-error text-xs font-medium"
-        >
-          {resetMutation.error.message}
-        </div>
+        <Alert className="mb-5">{resetMutation.error.message}</Alert>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
         {!queryToken && (
           <FormField
             label="Reset token"
@@ -111,7 +105,6 @@ export default function ResetPasswordPage() {
             id="reset-new-password"
             type="password"
             autoComplete="new-password"
-            placeholder="••••••••"
             className={inputBaseClasses}
             {...register("password")}
           />
@@ -127,18 +120,17 @@ export default function ResetPasswordPage() {
             id="reset-confirm-password"
             type="password"
             autoComplete="new-password"
-            placeholder="••••••••"
             className={inputBaseClasses}
             {...register("passwordConfirm")}
           />
         </FormField>
 
-        <Button type="submit" size="lg" isLoading={resetMutation.isPending} className="w-full mt-1">
+        <Button type="submit" size="lg" isLoading={resetMutation.isPending} className="w-full">
           Update password
         </Button>
 
-        <div className="pt-3 border-t border-border text-center text-xs text-fg-secondary">
-          <Link to="/login" className="underline hover:text-fg">
+        <div className="pt-2 text-center text-base text-fg-secondary">
+          <Link to="/login" className="font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
             Back to log in
           </Link>
         </div>

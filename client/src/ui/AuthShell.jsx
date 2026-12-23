@@ -1,36 +1,26 @@
 import { Link } from "react-router";
 import Footer from "./Footer";
+import Logo from "./Logo";
 import ThemeToggleButton from "./ThemeToggleButton";
 
 export default function AuthShell({ title, subtitle, children }) {
   return (
-    <div className="min-h-dvh w-full bg-app text-fg flex flex-col justify-between">
-      {/* Top Bar */}
-      <header className="w-full max-w-md mx-auto px-4 pt-6 pb-2 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2.5 group">
-          <img
-            src="/heat_logo.png"
-            alt="HEAT"
-            className="h-9 w-auto object-contain border border-border rounded-sm bg-ink-black px-1.5 py-0.5"
-          />
+    <div className="flex min-h-dvh w-full flex-col bg-app text-fg">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 pb-2 pt-[calc(1rem+env(safe-area-inset-top))] lg:px-10">
+        <Link to="/" aria-label="HEAT home" className="rounded-xl">
+          <Logo />
         </Link>
         <ThemeToggleButton />
       </header>
 
-      {/* Main Centered Card */}
-      <main className="w-full max-w-md mx-auto px-4 py-6 my-auto">
-        <div className="bg-surface border border-border rounded-lg p-5 sm:p-6">
-          {(title || subtitle) && (
-            <div className="mb-5 border-b border-border pb-4">
-              {title && (
-                <h1 className="font-display text-2xl font-bold tracking-tight text-fg">{title}</h1>
-              )}
-              {subtitle && (
-                <p className="mt-1 text-sm text-fg-secondary leading-relaxed">{subtitle}</p>
-              )}
-            </div>
+      {/* Bare on phones, a card once there is room around it */}
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-8 sm:max-w-lg sm:justify-center sm:py-10">
+        <div className="sm:rounded-4xl sm:border sm:border-border sm:bg-surface sm:p-10">
+          {title && <h1 className="text-3xl font-medium tracking-tight text-fg">{title}</h1>}
+          {subtitle && (
+            <p className="mt-2 text-base leading-relaxed text-fg-secondary">{subtitle}</p>
           )}
-          {children}
+          <div className="mt-7">{children}</div>
         </div>
       </main>
 

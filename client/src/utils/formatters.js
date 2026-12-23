@@ -70,3 +70,56 @@ export function getTodayIsoDate() {
   const day = String(now.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+function parseLocalDate(dateStr) {
+  const match = String(dateStr ?? "")
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+}
+
+/** "2026-12-21 14:32:00" -> "21 Dec", with the year only when it is over six months away. */
+export function formatShortDate(dateStr) {
+  const date = parseLocalDate(dateStr);
+  if (!date) return "";
+  const now = new Date();
+  const isNear =
+    date.getFullYear() === now.getFullYear() || Math.abs(date - now) < 182 * 86_400_000;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(isNear ? {} : { year: "numeric" }),
+  }).format(date);
+}
+
+/** Heading for a group of entries: "Today", "Yesterday" or "Mon, 21 Dec". */
+export function formatDayLabel(dateStr) {
+  const date = parseLocalDate(dateStr);
+  if (!date) return "";
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysAgo = Math.round((today - date) / 86_400_000);
+  if (daysAgo === 0) return "Today";
+  if (daysAgo === 1) return "Yesterday";
+  const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short" }).format(date);
+  return `${weekday}, ${formatShortDate(dateStr)}`;
+}
+
+/** "2026-12-21 14:32:00" -> "14:32" */
+export function formatTime(dateStr) {
+  return String(dateStr ?? "").match(/\s(\d{2}:\d{2})/)?.[1] ?? "";
+}
+
+/** Billing cycle in days -> "weekly", "yearly" or "every 30 days". */
+export function formatCycle(days) {
+  const length = Number(days) || 30;
+  if (length === 1) return "daily";
+  if (length === 7) return "weekly";
+  if (length === 365) return "yearly";
+  return `every ${length} days`;
+}
+
+export function capitalize(raw, fallback = "Generic") {
+  const cleaned = String(raw || "").trim() || fallback;
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}

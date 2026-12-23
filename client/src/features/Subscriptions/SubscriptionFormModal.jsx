@@ -7,14 +7,18 @@ import {
   createSubscriptionFormSchema,
   editSubscriptionFormSchema,
 } from "../../schemas/subscriptionSchemas";
-import { createSubscription, updateSubscription } from "../../services/subscriptionsService";
-import { getTodayIsoDate } from "../../utils/formatters";
+import {
+  createSubscription,
+  deleteSubscription,
+  updateSubscription,
+} from "../../services/subscriptionsService";
+import { capitalize, getTodayIsoDate } from "../../utils/formatters";
 import {
   Drawer,
   DrawerContent,
+  DrawerDescription,
   DrawerHeader,
   DrawerTitle,
-  DrawerDescription,
 } from "../../components/ui/drawer";
 import {
   Form,
@@ -26,28 +30,20 @@ import {
   FormMessage,
 } from "../../components/ui/form";
 import { Input } from "../../components/ui/input";
-import { CurrencyInput } from "../../components/ui/currency-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
-import { Switch } from "../../components/ui/switch";
+import Alert from "../../ui/Alert";
+import AmountField from "../../ui/AmountField";
 import Button from "../../ui/Button";
+import CategoryIcon from "../../ui/CategoryIcon";
+import ChipGroup from "../../ui/ChipGroup";
+import DeleteAction from "../../ui/DeleteAction";
 
-const CYCLE_PRESETS = [
-  { label: "7 days", days: 7 },
-  { label: "30 days", days: 30 },
-  { label: "365 days", days: 365 },
-];
+const CATEGORY_OPTIONS = SUBSCRIPTION_CATEGORIES.map((category) => ({
+  value: category,
+  label: category,
+  icon: <CategoryIcon category={category} className="h-4 w-4" />,
+}));
 
-function normalizeCategoryName(raw) {
-  const cleaned = String(raw || "Streaming").trim();
-  if (!cleaned) return "Streaming";
-  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-}
+const CYCLE_PRESETS = [7, 30, 365];
 
 export default function SubscriptionFormModal({ isOpen, onClose, editingSubscription = null }) {
   const isEditing = Boolean(editingSubscription);
@@ -61,7 +57,6 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
       length: 30,
       startDate: getTodayIsoDate(),
       subscriptionCategory: "Streaming",
-      isRecurringActive: true,
     },
   });
 
@@ -86,8 +81,7 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
         amount: Number(editingSubscription.amount ?? ""),
         length: Number(editingSubscription.length ?? 30),
         startDate: normalizedStart,
-        subscriptionCategory: normalizeCategoryName(rawCategory),
-        isRecurringActive: true,
+        subscriptionCategory: capitalize(rawCategory, "Streaming"),
       });
     } else {
       form.reset({
@@ -96,10 +90,17 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
         length: 30,
         startDate: getTodayIsoDate(),
         subscriptionCategory: "Streaming",
-        isRecurringActive: true,
       });
     }
   }, [isOpen, editingSubscription, form]);
+
+  const refreshSubscriptions = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["subscriptions"] }),
+      queryClient.invalidateQueries({ queryKey: ["summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["breakdown"] }),
+      queryClient.invalidateQueries({ queryKey: ["auth", "me"] }),
+    ]);
 
   const mutation = useMutation({
     mutationFn: (values) => {
@@ -126,13 +127,8 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
       });
     },
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["subscriptions"] }),
-        queryClient.invalidateQueries({ queryKey: ["summary"] }),
-        queryClient.invalidateQueries({ queryKey: ["breakdown"] }),
-        queryClient.invalidateQueries({ queryKey: ["auth", "me"] }),
-      ]);
-      onClose();
+      await refreshSubscriptions();
+      handleClose();
     },
     onError: (err) => {
       if (Array.isArray(err.errors)) {
@@ -145,58 +141,46 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: deleteSubscription,
+    onSuccess: async () => {
+      await refreshSubscriptions();
+      handleClose();
+    },
+  });
+
+  function handleClose() {
+    mutation.reset();
+    deleteMutation.reset();
+    onClose();
+  }
+
+  const error = mutation.error || deleteMutation.error;
+
   return (
     <Drawer
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) handleClose();
       }}
     >
       <DrawerContent>
         <DrawerHeader>
-          <div>
-            <DrawerTitle>{isEditing ? "Edit subscription" : "Add subscription"}</DrawerTitle>
-            <DrawerDescription>
-              {isEditing
-                ? "Modify the recurring billing cycle or amount."
-                : "Track a recurring subscription in Turkish Lira (₺)."}
-            </DrawerDescription>
-          </div>
+          <DrawerTitle>{isEditing ? "Edit subscription" : "Add subscription"}</DrawerTitle>
+          <DrawerDescription className="sr-only">
+            Amount, service name, category, billing cycle and first billing date.
+          </DrawerDescription>
         </DrawerHeader>
 
-        {mutation.error && (
-          <div
-            role="alert"
-            className="mb-4 p-3 rounded-md bg-error-bg border border-error text-error text-xs font-medium"
-          >
-            {mutation.error.message}
-          </div>
-        )}
+        {error && <Alert className="mb-4">{error.message}</Alert>}
 
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
             noValidate
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-5"
           >
-            {/* Primary Number Field: Amount (₺) */}
-            <FormField
-              control={form.control}
-              name="amount"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Amount per cycle (₺)</FormLabel>
-                  <FormControl>
-                    <CurrencyInput
-                      value={field.value}
-                      onValueChange={(val) => field.onChange(val)}
-                      placeholder="₺0.00"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <AmountField control={form.control} label="Amount per cycle" />
 
             <FormField
               control={form.control}
@@ -205,81 +189,72 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
                 <FormItem>
                   <FormLabel>Service name</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. Spotify, Netflix, iCloud" {...field} />
+                    <Input placeholder="Spotify, Netflix, iCloud" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <div className="grid grid-cols-2 gap-3">
-              <FormField
-                control={form.control}
-                name="subscriptionCategory"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Category</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
+            <FormField
+              control={form.control}
+              name="subscriptionCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <span className="text-sm font-medium text-fg">Category</span>
+                  <ChipGroup
+                    label="Category"
+                    options={CATEGORY_OPTIONS}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="length"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Renews every</FormLabel>
+                  <div className="flex items-center gap-2">
+                    <div className="relative min-w-0 flex-1">
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select category" />
-                        </SelectTrigger>
+                        <Input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="30"
+                          className="pr-14"
+                          value={field.value ?? ""}
+                          onChange={(e) => {
+                            const digits = e.target.value.replace(/[^0-9]/g, "");
+                            field.onChange(digits === "" ? "" : Number(digits));
+                          }}
+                        />
                       </FormControl>
-                      <SelectContent>
-                        {SUBSCRIPTION_CATEGORIES.map((cat) => (
-                          <SelectItem key={cat} value={cat}>
-                            {cat}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="length"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Cycle length (days)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="30"
-                        className="font-display tabular-nums"
-                        value={field.value ?? ""}
-                        onChange={(e) => {
-                          const digits = e.target.value.replace(/[^0-9]/g, "");
-                          field.onChange(digits === "" ? "" : Number(digits));
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            {/* Cycle Quick Presets */}
-            <div className="flex items-center gap-2">
-              {CYCLE_PRESETS.map((preset) => (
-                <button
-                  key={preset.days}
-                  type="button"
-                  onClick={() =>
-                    form.setValue("length", preset.days, {
-                      shouldValidate: true,
-                    })
-                  }
-                  className="px-2.5 py-1 text-xs font-medium rounded-sm border border-border bg-surface-alt text-fg-secondary hover:text-fg hover:border-primary cursor-pointer"
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
+                      <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-fg-muted">
+                        days
+                      </span>
+                    </div>
+                    {CYCLE_PRESETS.map((days) => (
+                      <button
+                        key={days}
+                        type="button"
+                        aria-label={`${days} days`}
+                        aria-pressed={field.value === days}
+                        onClick={() => form.setValue("length", days, { shouldValidate: true })}
+                        className="h-13 min-w-14 rounded-2xl border border-border-strong bg-surface px-3 text-sm font-medium text-fg-secondary transition-colors hover:text-fg aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-fg"
+                      >
+                        {days}
+                      </button>
+                    ))}
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}
@@ -287,44 +262,34 @@ export default function SubscriptionFormModal({ isOpen, onClose, editingSubscrip
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>First billing date</FormLabel>
-                  <FormDescription>
-                    Used as the starting date for recurring billing and category breakdown
-                    calculations.
-                  </FormDescription>
                   <FormControl>
-                    <Input type="date" className="font-display tabular-nums" {...field} />
+                    <Input type="date" {...field} />
                   </FormControl>
+                  <FormDescription>Renewals are counted from this date.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            {/* Recurring Active Switch (shadcn Switch) */}
-            <FormField
-              control={form.control}
-              name="isRecurringActive"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between pt-2 border-t border-border">
-                  <div className="flex flex-col gap-0.5">
-                    <FormLabel>Active recurring cycle</FormLabel>
-                    <FormDescription>
-                      Automatically include in monthly billing projections
-                    </FormDescription>
-                  </div>
-                  <FormControl>
-                    <Switch checked={Boolean(field.value)} onCheckedChange={field.onChange} />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-
-            <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="submit" isLoading={mutation.isPending}>
+            <div className="flex flex-col gap-2 pt-1">
+              <Button
+                type="submit"
+                size="lg"
+                isLoading={mutation.isPending}
+                disabled={deleteMutation.isPending}
+                className="w-full"
+              >
                 {isEditing ? "Save changes" : "Add subscription"}
               </Button>
+              {isEditing && (
+                <DeleteAction
+                  key={editingSubscription.id}
+                  label="Delete subscription"
+                  question="Delete this subscription for good?"
+                  isDeleting={deleteMutation.isPending}
+                  onDelete={() => deleteMutation.mutate(editingSubscription.id)}
+                />
+              )}
             </div>
           </form>
         </Form>

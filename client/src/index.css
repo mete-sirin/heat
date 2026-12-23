@@ -1,96 +1,122 @@
 @import "tailwindcss";
 
-/* Dark mode is the primary Figma theme, with light mode available via ThemeContext. */
+/* Light is the default theme; dark is opt-in through ThemeContext. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
    TYPE
-   Native system font stack only — zero network font requests, renders San
-   Francisco on iOS and native UI sans on desktop.
+   Google Sans, loaded from Google Fonts in index.html. The latin-ext subset
+   covers ₺ and the Turkish letters.
    ========================================================================= */
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Google Sans", "Google Sans Text", Roboto, system-ui, sans-serif;
+  --font-display: var(--font-sans);
 }
 
 /* ============================================================================
-   COLOR PALETTE & THEME TOKENS
+   COLOR TOKENS
+   Neutrals carry the interface. Blue marks progress, focus and selection.
+   The light page is a soft white, a step below #fff, with softened black text:
+   it reads as white without the glare.
    ========================================================================= */
 :root {
   color-scheme: light;
 
-  --ink-black: #00001c;
-  --ink-black-alt: #060a1e;
-  --shadow-grey: #151223;
-  --dusty-taupe: #bc907b;
-  --powder-blue: #a4b1cd;
-  --white-accent: #cdcdcd;
-  --footer-grey-text: #474747;
-
-  --bg-app: #edf0f6;
+  --bg-app: #fafafa;
   --bg-surface: #ffffff;
-  --bg-surface-alt: #e2e7f1;
-  --border: #c2cbe0;
+  --bg-surface-alt: #f1f1f2;
+  --border: #e6e6e8;
+  --border-strong: #d0d1d4;
 
-  --text-primary: #00001c;
-  --text-secondary: #151223;
-  --text-muted: #474747;
+  --text-primary: #27282b;
+  --text-secondary: #54565b;
+  --text-muted: #64666b;
 
-  --primary: #00001c;
+  --primary: #27282b;
   --primary-fg: #ffffff;
-  --primary-hover: #151223;
-  --accent: #bc907b;
+  --primary-hover: #3f4145;
+  --accent: #1a73e8;
+  --accent-soft: #dfeafc;
 
-  --success: #2b8a3e;
-  --success-bg: #ebfbee;
-  --error: #c92a2a;
-  --error-bg: #fff5f5;
-  --warning: #d9480f;
-  --warning-bg: #fff4e6;
-  --info: #1864ab;
-  --info-bg: #e7f5ff;
+  --success: #137333;
+  --success-bg: #e4f3e8;
+  --error: #c5221f;
+  --error-bg: #fce9e7;
+  --warning: #a65300;
+  --warning-bg: #fdf0d9;
+
+  /* Payment methods: fixed order, checked for colour-blind separation */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+
+  /* Category icons: Google's colours, darkened for the icon and tinted for its circle */
+  --cat-blue: #1967d2;
+  --cat-blue-bg: #d2e3fc;
+  --cat-red: #c5221f;
+  --cat-red-bg: #fad2cf;
+  --cat-yellow: #b06000;
+  --cat-yellow-bg: #feefc3;
+  --cat-green: #137333;
+  --cat-green-bg: #ceead6;
+  --cat-blue-on-primary: #8ab4f8;
+  --cat-red-on-primary: #f28b82;
+  --cat-yellow-on-primary: #fdd663;
+  --cat-green-on-primary: #81c995;
 }
 
 .dark {
   color-scheme: dark;
 
-  --bg-app: #00001c;
-  --bg-surface: #060a1e;
-  --bg-surface-alt: #151223;
-  --border: #252238;
+  --bg-app: #131314;
+  --bg-surface: #1e1f20;
+  --bg-surface-alt: #2b2c2e;
+  --border: #303133;
+  --border-strong: #47494c;
 
-  --text-primary: #cdcdcd;
-  --text-secondary: #a4b1cd;
-  --text-muted: #6e7385;
+  --text-primary: #e8eaed;
+  --text-secondary: #bdc1c6;
+  --text-muted: #9aa0a6;
 
-  --primary: #a4b1cd;
-  --primary-fg: #00001c;
-  --primary-hover: #b8c3da;
-  --accent: #bc907b;
+  --primary: #e8eaed;
+  --primary-fg: #1f2023;
+  --primary-hover: #ffffff;
+  --accent: #8ab4f8;
+  --accent-soft: #263650;
 
-  --success: #51cf66;
-  --success-bg: #0f2419;
-  --error: #ff6b6b;
-  --error-bg: #29121a;
-  --warning: #ff922b;
-  --warning-bg: #291c12;
-  --info: #a4b1cd;
-  --info-bg: #151223;
+  --success: #81c995;
+  --success-bg: #1d3325;
+  --error: #f28b82;
+  --error-bg: #40211f;
+  --warning: #fdd663;
+  --warning-bg: #3b3016;
+
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+
+  --cat-blue: #8ab4f8;
+  --cat-blue-bg: #263650;
+  --cat-red: #f28b82;
+  --cat-red-bg: #4a2522;
+  --cat-yellow: #fdd663;
+  --cat-yellow-bg: #453814;
+  --cat-green: #81c995;
+  --cat-green-bg: #1f3d2a;
+  --cat-blue-on-primary: #1967d2;
+  --cat-red-on-primary: #c5221f;
+  --cat-yellow-on-primary: #b06000;
+  --cat-green-on-primary: #137333;
 }
 
 @theme inline {
-  --color-ink-black: var(--ink-black);
-  --color-ink-black-alt: var(--ink-black-alt);
-  --color-shadow-grey: var(--shadow-grey);
-  --color-dusty-taupe: var(--dusty-taupe);
-  --color-powder-blue: var(--powder-blue);
-  --color-white-accent: var(--white-accent);
-  --color-footer-grey-text: var(--footer-grey-text);
-
   --color-app: var(--bg-app);
   --color-surface: var(--bg-surface);
   --color-surface-alt: var(--bg-surface-alt);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
 
   --color-fg: var(--text-primary);
   --color-fg-secondary: var(--text-secondary);
@@ -100,6 +126,7 @@
   --color-primary-fg: var(--primary-fg);
   --color-primary-hover: var(--primary-hover);
   --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
 
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
@@ -107,8 +134,23 @@
   --color-error-bg: var(--error-bg);
   --color-warning: var(--warning);
   --color-warning-bg: var(--warning-bg);
-  --color-info: var(--info);
-  --color-info-bg: var(--info-bg);
+
+  --color-cat-blue: var(--cat-blue);
+  --color-cat-blue-bg: var(--cat-blue-bg);
+  --color-cat-red: var(--cat-red);
+  --color-cat-red-bg: var(--cat-red-bg);
+  --color-cat-yellow: var(--cat-yellow);
+  --color-cat-yellow-bg: var(--cat-yellow-bg);
+  --color-cat-green: var(--cat-green);
+  --color-cat-green-bg: var(--cat-green-bg);
+}
+
+/* Category icons on a filled (bg-primary) control, where the page is inverted */
+@utility cat-on-primary {
+  --cat-blue: var(--cat-blue-on-primary);
+  --cat-red: var(--cat-red-on-primary);
+  --cat-yellow: var(--cat-yellow-on-primary);
+  --cat-green: var(--cat-green-on-primary);
 }
 
 @layer base {
@@ -118,50 +160,143 @@
     border-color: var(--border);
   }
 
+  html {
+    background-color: var(--bg-app);
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     background-color: var(--bg-app);
     color: var(--text-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  input:user-invalid,
-  select:user-invalid {
-    border-color: var(--error);
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* iOS centres the value of date inputs and lets them overflow their column */
+  input[type="date"] {
+    appearance: none;
+    min-width: 0;
+  }
+
+  input::-webkit-date-and-time-value {
+    text-align: left;
   }
 }
 
 /* ============================================================================
-   THREE-TIER NUMBER HIERARCHY (Tabular numerals enforced everywhere)
-   - .num-hero:       Single current-month-spent figure only
-   - .num-supporting: Remaining, budget total, recurring total, list-item amounts
-   - .num-meta:       Dates, payment method, entry counts
+   NUMBERS
+   - .num-hero:       the one leading figure on a page
+   - .num-supporting: list amounts and totals (tabular, so columns line up)
+   - .num-meta:       dates, payment methods, counts
    ========================================================================= */
 .num-hero {
-  font-size: 1.875rem;
-  line-height: 2.25rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-size: clamp(2.75rem, 12.5vw, 3.75rem);
+  line-height: 1.05;
+  font-weight: 500;
+  letter-spacing: -0.035em;
   color: var(--text-primary);
 }
 
 .num-supporting {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
+  color: var(--text-primary);
 }
 
 .num-meta {
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   font-weight: 400;
-  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
-/* Motion & prefers-reduced-motion rules for vaul drawer & interactive states */
+/* ============================================================================
+   BOUNCING DOTS LOADER (ui/BouncingDots.jsx)
+   Google's four brand colours in the order of its wordmark: G-o-o-g-l.
+   ========================================================================= */
+.dots {
+  --dot: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--dot) * 0.6);
+  /* Room for the bounce, so nothing around the loader moves or clips it */
+  padding-block: var(--dot);
+}
+
+.dots-sm {
+  --dot: 0.4375rem;
+}
+
+.dots > span {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 9999px;
+  animation: dot-bounce 1.1s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.dots > span:nth-child(1) {
+  background: #4285f4;
+}
+.dots > span:nth-child(2) {
+  background: #ea4335;
+  animation-delay: 0.1s;
+}
+.dots > span:nth-child(3) {
+  background: #fbbc05;
+  animation-delay: 0.2s;
+}
+.dots > span:nth-child(4) {
+  background: #4285f4;
+  animation-delay: 0.3s;
+}
+.dots > span:nth-child(5) {
+  background: #34a853;
+  animation-delay: 0.4s;
+}
+
+@keyframes dot-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes dot-fade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ============================================================================
+   SHEETS (vaul): bottom sheet on phones, centred dialog from 48rem up
+   ========================================================================= */
 [data-vaul-drawer] {
   transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
@@ -174,6 +309,43 @@
   transition: opacity 200ms ease-out !important;
 }
 
+@media (min-width: 48rem) {
+  [data-vaul-drawer][data-vaul-drawer-direction="bottom"][data-state="open"] {
+    animation: dialog-in 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  }
+
+  [data-vaul-drawer][data-vaul-drawer-direction="bottom"][data-state="closed"] {
+    animation: dialog-out 150ms ease-in forwards !important;
+  }
+
+  /* vaul paints an extension below the sheet that a centred dialog must not show */
+  [data-vaul-drawer][data-vaul-drawer-direction="bottom"]::after {
+    display: none !important;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dialog-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.98);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -184,5 +356,10 @@
     animation-iteration-count: 1 !important;
     transition-duration: 40ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* A frozen loader looks broken, so the dots fade in place instead of bouncing */
+  .dots > span {
+    animation: dot-fade 1.8s ease-in-out infinite !important;
   }
 }

@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { loginSchema } from "../../../schemas/authSchemas";
 import { login, resendVerificationEmail } from "../../../services/authService";
 import { useAuth } from "../../../hooks/useAuth";
+import Alert from "../../../ui/Alert";
 import AuthShell from "../../../ui/AuthShell";
 import FormField, { inputBaseClasses } from "../../../ui/FormField";
 import Button from "../../../ui/Button";
@@ -68,52 +69,36 @@ function Login() {
   const isUnverifiedError = loginMutation.error?.message?.toLowerCase().includes("not verified");
 
   return (
-    <AuthShell title="Log In" subtitle="Enter your credentials to access your HEAT ledger.">
+    <AuthShell title="Log in" subtitle="Good to see you again.">
       {notice && (
-        <div
-          role="status"
-          className="mb-4 p-3 rounded-md bg-success-bg border border-success text-success text-xs font-medium"
-        >
-          {notice}
-        </div>
+        <Alert tone="success" className="mb-5">{notice}</Alert>
       )}
 
       {loginMutation.error && (
-        <div
-          role="alert"
-          className="mb-4 p-3 rounded-md bg-error-bg border border-error text-error text-xs flex flex-col gap-2"
-        >
-          <span className="font-medium">{loginMutation.error.message}</span>
+        <Alert className="mb-5">
+          {loginMutation.error.message}
           {isUnverifiedError && (
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-error/30">
-              <span className="text-fg-secondary">Need a new link?</span>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                isLoading={resendMutation.isPending}
-                onClick={() => {
-                  const emailVal = getValues("email");
-                  if (emailVal) resendMutation.mutate(emailVal);
-                }}
-              >
-                Resend Verification
-              </Button>
-            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-3 w-full"
+              isLoading={resendMutation.isPending}
+              onClick={() => {
+                const emailVal = getValues("email");
+                if (emailVal) resendMutation.mutate(emailVal);
+              }}
+            >
+              Send a new verification link
+            </Button>
           )}
-        </div>
+        </Alert>
       )}
 
       {resendMessage && (
-        <div
-          role="status"
-          className="mb-4 p-3 rounded-md bg-success-bg border border-success text-success text-xs font-medium"
-        >
-          {resendMessage}
-        </div>
+        <Alert tone="success" className="mb-5">{resendMessage}</Alert>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
         <FormField label="Email" htmlFor="login-email" required error={errors.email?.message}>
           <input
             id="login-email"
@@ -135,32 +120,31 @@ function Login() {
             id="login-password"
             type="password"
             autoComplete="current-password"
-            placeholder="••••••••"
             className={inputBaseClasses}
             {...register("password")}
           />
         </FormField>
 
-        <div className="flex items-center justify-between text-xs pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
           <Link
             to="/forgot-password"
-            className="text-fg-secondary hover:text-fg underline font-medium"
+            className="font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg"
           >
-            Forgot Password?
+            Forgot password?
           </Link>
-          <Link to="/verify-email" className="text-fg-muted hover:text-fg-secondary underline">
+          <Link to="/verify-email" className="font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
             Have a verification token?
           </Link>
         </div>
 
-        <Button type="submit" size="lg" isLoading={loginMutation.isPending} className="w-full mt-1">
-          Enter
+        <Button type="submit" size="lg" isLoading={loginMutation.isPending} className="w-full">
+          Log in
         </Button>
 
-        <div className="pt-3 border-t border-border text-center text-xs text-fg-secondary">
+        <div className="pt-2 text-center text-base text-fg-secondary">
           Don&apos;t have an account?{" "}
-          <Link to="/signup" className="text-primary font-semibold underline hover:opacity-90">
-            Sign Up
+          <Link to="/signup" className="font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+            Sign up
           </Link>
         </div>
       </form>

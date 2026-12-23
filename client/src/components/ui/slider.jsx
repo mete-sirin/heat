@@ -6,15 +6,15 @@ const Slider = forwardRef(({ className, ...props }, ref) => (
   <SliderPrimitive.Root
     ref={ref}
     className={cn(
-      "relative flex w-full touch-none select-none items-center py-2 cursor-pointer",
+      "relative flex w-full touch-none select-none h-11 items-center cursor-pointer",
       className,
     )}
     {...props}
   >
-    <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-xs bg-surface-alt border border-border">
-      <SliderPrimitive.Range className="absolute h-full bg-primary" />
+    <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-surface-alt">
+      <SliderPrimitive.Range className="absolute h-full bg-accent" />
     </SliderPrimitive.Track>
-    <SliderPrimitive.Thumb className="block h-4 w-3 rounded-xs border border-primary bg-surface focus-visible:outline-none focus-visible:border-accent transition-colors" />
+    <SliderPrimitive.Thumb className="block h-7 w-7 rounded-full border-2 border-accent bg-surface shadow-md shadow-black/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent-soft" />
   </SliderPrimitive.Root>
 ));
 Slider.displayName = SliderPrimitive.Root.displayName;

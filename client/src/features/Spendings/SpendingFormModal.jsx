@@ -7,13 +7,13 @@ import {
   SPENDING_CATEGORIES,
   spendingFormSchema,
 } from "../../schemas/spendingSchemas";
-import { createSpending, updateSpending } from "../../services/spendingsService";
+import { createSpending, deleteSpending, updateSpending } from "../../services/spendingsService";
 import {
   Drawer,
   DrawerContent,
+  DrawerDescription,
   DrawerHeader,
   DrawerTitle,
-  DrawerDescription,
 } from "../../components/ui/drawer";
 import {
   Form,
@@ -24,15 +24,18 @@ import {
   FormMessage,
 } from "../../components/ui/form";
 import { Input } from "../../components/ui/input";
-import { CurrencyInput } from "../../components/ui/currency-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
+import Alert from "../../ui/Alert";
+import AmountField from "../../ui/AmountField";
 import Button from "../../ui/Button";
+import CategoryIcon from "../../ui/CategoryIcon";
+import ChipGroup from "../../ui/ChipGroup";
+import DeleteAction from "../../ui/DeleteAction";
+
+const CATEGORY_OPTIONS = SPENDING_CATEGORIES.map((category) => ({
+  value: category,
+  label: category,
+  icon: <CategoryIcon category={category} className="h-4 w-4" />,
+}));
 
 export default function SpendingFormModal({ isOpen, onClose, editingSpending = null }) {
   const isEditing = Boolean(editingSpending);
@@ -68,6 +71,14 @@ export default function SpendingFormModal({ isOpen, onClose, editingSpending = n
     }
   }, [isOpen, editingSpending, form]);
 
+  const refreshSpendings = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["spendings"] }),
+      queryClient.invalidateQueries({ queryKey: ["summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["breakdown"] }),
+      queryClient.invalidateQueries({ queryKey: ["auth", "me"] }),
+    ]);
+
   const mutation = useMutation({
     mutationFn: (values) => {
       if (isEditing) {
@@ -91,13 +102,8 @@ export default function SpendingFormModal({ isOpen, onClose, editingSpending = n
       });
     },
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["spendings"] }),
-        queryClient.invalidateQueries({ queryKey: ["summary"] }),
-        queryClient.invalidateQueries({ queryKey: ["breakdown"] }),
-        queryClient.invalidateQueries({ queryKey: ["auth", "me"] }),
-      ]);
-      onClose();
+      await refreshSpendings();
+      handleClose();
     },
     onError: (err) => {
       if (Array.isArray(err.errors)) {
@@ -110,58 +116,46 @@ export default function SpendingFormModal({ isOpen, onClose, editingSpending = n
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: deleteSpending,
+    onSuccess: async () => {
+      await refreshSpendings();
+      handleClose();
+    },
+  });
+
+  function handleClose() {
+    mutation.reset();
+    deleteMutation.reset();
+    onClose();
+  }
+
+  const error = mutation.error || deleteMutation.error;
+
   return (
     <Drawer
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) handleClose();
       }}
     >
       <DrawerContent>
         <DrawerHeader>
-          <div>
-            <DrawerTitle>{isEditing ? "Edit spending" : "Add spending"}</DrawerTitle>
-            <DrawerDescription>
-              {isEditing
-                ? "Update the transaction details below."
-                : "Record a new spending entry in Turkish Lira (₺)."}
-            </DrawerDescription>
-          </div>
+          <DrawerTitle>{isEditing ? "Edit spending" : "Add spending"}</DrawerTitle>
+          <DrawerDescription className="sr-only">
+            Amount, description, category and payment method.
+          </DrawerDescription>
         </DrawerHeader>
 
-        {mutation.error && (
-          <div
-            role="alert"
-            className="mb-4 p-3 rounded-md bg-error-bg border border-error text-error text-xs font-medium"
-          >
-            {mutation.error.message}
-          </div>
-        )}
+        {error && <Alert className="mb-4">{error.message}</Alert>}
 
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
             noValidate
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-5"
           >
-            {/* Primary Number Field: Amount (₺) */}
-            <FormField
-              control={form.control}
-              name="amount"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Amount (₺)</FormLabel>
-                  <FormControl>
-                    <CurrencyInput
-                      value={field.value}
-                      onValueChange={(val) => field.onChange(val)}
-                      placeholder="₺0.00"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <AmountField control={form.control} label="Amount" />
 
             <FormField
               control={form.control}
@@ -170,72 +164,66 @@ export default function SpendingFormModal({ isOpen, onClose, editingSpending = n
                 <FormItem>
                   <FormLabel>Description</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. Grocery store, coffee" {...field} />
+                    <Input placeholder="Groceries, coffee, taxi" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <div className="grid grid-cols-2 gap-3">
-              <FormField
-                control={form.control}
-                name="spendingCategory"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Category</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select category" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {SPENDING_CATEGORIES.map((cat) => (
-                          <SelectItem key={cat} value={cat}>
-                            {cat}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <FormField
+              control={form.control}
+              name="spendingCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <span className="text-sm font-medium text-fg">Category</span>
+                  <ChipGroup
+                    label="Category"
+                    options={CATEGORY_OPTIONS}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-              <FormField
-                control={form.control}
-                name="paymentMethod"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Payment method</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select method" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {PAYMENT_METHODS.map((pm) => (
-                          <SelectItem key={pm.value} value={pm.value}>
-                            {pm.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <FormField
+              control={form.control}
+              name="paymentMethod"
+              render={({ field }) => (
+                <FormItem>
+                  <span className="text-sm font-medium text-fg">Payment method</span>
+                  <ChipGroup
+                    label="Payment method"
+                    options={PAYMENT_METHODS}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-            <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="submit" isLoading={mutation.isPending}>
+            <div className="flex flex-col gap-2 pt-1">
+              <Button
+                type="submit"
+                size="lg"
+                isLoading={mutation.isPending}
+                disabled={deleteMutation.isPending}
+                className="w-full"
+              >
                 {isEditing ? "Save changes" : "Add spending"}
               </Button>
+              {isEditing && (
+                <DeleteAction
+                  key={editingSpending.id}
+                  label="Delete spending"
+                  question="Delete this spending for good?"
+                  isDeleting={deleteMutation.isPending}
+                  onDelete={() => deleteMutation.mutate(editingSpending.id)}
+                />
+              )}
             </div>
           </form>
         </Form>

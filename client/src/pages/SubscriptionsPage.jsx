@@ -1,19 +1,18 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getSubscriptions, deleteSubscription } from "../services/subscriptionsService";
+import { useOutletContext } from "react-router";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { getSubscriptions } from "../services/subscriptionsService";
 import { SUBSCRIPTION_CATEGORIES } from "../schemas/subscriptionSchemas";
-import { formatLogDate, formatMoney } from "../utils/formatters";
+import { formatCycle, formatMoney, formatShortDate } from "../utils/formatters";
+import Alert from "../ui/Alert";
 import Button from "../ui/Button";
-import RowActionButtons from "../ui/RowActionButtons";
-import { CurrencyInput } from "../components/ui/currency-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../components/ui/select";
-import SubscriptionFormModal from "../features/Subscriptions/SubscriptionFormModal";
+import EmptyState from "../ui/EmptyState";
+import EntryList from "../ui/EntryList";
+import EntryRow from "../ui/EntryRow";
+import FilterSheet, { FilterAmount, FilterButton, FilterSelect } from "../ui/FilterSheet";
+import PageHeader from "../ui/PageHeader";
+import PageLoader from "../ui/PageLoader";
+import Pagination from "../ui/Pagination";
 
 const INITIAL_FILTERS = {
   subscription_category: "",
@@ -25,29 +24,18 @@ const INITIAL_FILTERS = {
   limit: 15,
 };
 
+const NARROWING_FILTERS = ["subscription_category", "amount_gte", "amount_lte"];
+const ALL = "__all__";
+
 export default function SubscriptionsPage() {
-  const queryClient = useQueryClient();
+  const { openSubscription } = useOutletContext();
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
-  const [modalState, setModalState] = useState({ open: false, item: null });
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error, isPlaceholderData } = useQuery({
     queryKey: ["subscriptions", filters],
     queryFn: () => getSubscriptions(filters),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteSubscription,
-    onSuccess: async () => {
-      setConfirmDeleteId(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["subscriptions"] }),
-        queryClient.invalidateQueries({ queryKey: ["summary"] }),
-        queryClient.invalidateQueries({ queryKey: ["breakdown"] }),
-        queryClient.invalidateQueries({ queryKey: ["auth", "me"] }),
-      ]);
-    },
+    placeholderData: keepPreviousData,
   });
 
   const subscriptions = data?.data?.subscriptions || [];
@@ -60,230 +48,128 @@ export default function SubscriptionsPage() {
   };
 
   const pageTotal = subscriptions.reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
+  const activeCount = NARROWING_FILTERS.filter((key) => filters[key] !== "").length;
 
   const updateFilter = (field, value) => {
-    setFilters((prev) => ({
-      ...prev,
-      [field]: value,
-      page: 1,
-    }));
+    setFilters((prev) => ({ ...prev, [field]: value, page: 1 }));
   };
 
-  return (
-    <div className="flex flex-col gap-4">
-      {/* Page Header */}
-      <section className="bg-surface border border-border rounded-md p-4 flex flex-col gap-2">
-        <h1 className="text-lg font-bold text-fg truncate">Subscriptions</h1>
+  let subtitle = " ";
+  if (data) {
+    subtitle = `${pagination.totalCount} active`;
+    if (subscriptions.length > 0) subtitle += ` · ${formatMoney(pageTotal)} cycle total`;
+  }
 
-        <div className="flex items-center justify-between gap-2">
-          <span className="num-meta">
-            {pagination.totalCount} active
-            {subscriptions.length > 0 ? ` · ${formatMoney(pageTotal)} cycle total` : ""}
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowFilters((v) => !v)}
-            className="text-xs font-medium text-fg-secondary hover:text-fg underline cursor-pointer shrink-0"
-          >
-            {showFilters ? "Hide filters" : "Filter & sort"}
-          </button>
-        </div>
-
-        <div className="pt-1">
-          <Button
-            type="button"
-            size="sm"
-            className="w-full"
-            onClick={() => setModalState({ open: true, item: null })}
-          >
-            + Add subscription
+  let content;
+  if (isLoading) {
+    content = <PageLoader label="Loading subscriptions" />;
+  } else if (isError) {
+    content = <Alert>{error?.message || "Failed to load subscriptions."}</Alert>;
+  } else if (subscriptions.length === 0) {
+    content =
+      activeCount > 0 ? (
+        <EmptyState title="No matches" hint="No subscriptions fit these filters.">
+          <Button size="sm" variant="secondary" onClick={() => setFilters(INITIAL_FILTERS)}>
+            Reset filters
           </Button>
+        </EmptyState>
+      ) : (
+        <EmptyState title="No subscriptions yet" hint="Add one to see what renews and when.">
+          <Button size="sm" variant="secondary" onClick={() => openSubscription()}>
+            Add subscription
+          </Button>
+        </EmptyState>
+      );
+  } else {
+    content = (
+      <div
+        className={`flex flex-col gap-6 transition-opacity ${isPlaceholderData ? "opacity-50" : ""}`}
+      >
+        <EntryList>
+          {subscriptions.map((sub) => (
+            <EntryRow
+              key={sub.id}
+              category={sub.subscription_category}
+              title={sub.subscription_name}
+              meta={`Next ${formatShortDate(sub.next_billing_date)} · ${formatCycle(sub.length)}`}
+              amount={sub.amount}
+              onClick={() => openSubscription(sub)}
+            />
+          ))}
+        </EntryList>
+        <Pagination
+          pagination={pagination}
+          onPageChange={(page) => {
+            setFilters((prev) => ({ ...prev, page }));
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6 lg:max-w-3xl">
+      <PageHeader title="Subscriptions" subtitle={subtitle}>
+        <FilterButton count={activeCount} onClick={() => setShowFilters(true)} />
+      </PageHeader>
+
+      {content}
+
+      <FilterSheet
+        isOpen={showFilters}
+        onClose={() => setShowFilters(false)}
+        onReset={() => setFilters(INITIAL_FILTERS)}
+        resultLabel={`Show ${pagination.totalCount}`}
+      >
+        <div className="col-span-2">
+          <FilterSelect
+            id="filter-category"
+            label="Category"
+            value={filters.subscription_category || ALL}
+            onChange={(val) => updateFilter("subscription_category", val === ALL ? "" : val)}
+            options={[
+              { value: ALL, label: "All" },
+              ...SUBSCRIPTION_CATEGORIES.map((cat) => ({ value: cat, label: cat })),
+            ]}
+          />
         </div>
-      </section>
-
-      {/* Collapsible Filter Panel */}
-      {showFilters && (
-        <section className="bg-surface border border-border rounded-md p-4 flex flex-col gap-3.5">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 sm:col-span-1">
-              <label className="block text-xs font-medium text-fg-secondary mb-1">Category</label>
-              <Select
-                value={filters.subscription_category || "__all__"}
-                onValueChange={(val) =>
-                  updateFilter("subscription_category", val === "__all__" ? "" : val)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="All categories" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">All categories</SelectItem>
-                  {SUBSCRIPTION_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat} value={cat}>
-                      {cat}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">
-                Min amount (₺)
-              </label>
-              <CurrencyInput
-                value={filters.amount_gte}
-                onValueChange={(val) => updateFilter("amount_gte", val)}
-                placeholder="₺0.00"
-                className="h-10 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">
-                Max amount (₺)
-              </label>
-              <CurrencyInput
-                value={filters.amount_lte}
-                onValueChange={(val) => updateFilter("amount_lte", val)}
-                placeholder="Any"
-                className="h-10 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">Sort by</label>
-              <Select value={filters.sort} onValueChange={(val) => updateFilter("sort", val)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="amount">Amount</SelectItem>
-                  <SelectItem value="start_date">Start date</SelectItem>
-                  <SelectItem value="subscription_category">Category</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">Order</label>
-              <Select
-                value={filters.sort_order}
-                onValueChange={(val) => updateFilter("sort_order", val)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="desc">Descending</SelectItem>
-                  <SelectItem value="asc">Ascending</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-2 border-t border-border">
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setFilters(INITIAL_FILTERS)}
-            >
-              Reset filters
-            </Button>
-          </div>
-        </section>
-      )}
-
-      {/* Subscriptions List */}
-      <section className="bg-surface border border-border rounded-md overflow-hidden">
-        {isLoading ? (
-          <div className="p-6 text-center num-meta">Loading subscriptions...</div>
-        ) : isError ? (
-          <div className="p-4 text-xs text-error bg-error-bg">
-            {error?.message || "Failed to load subscriptions."}
-          </div>
-        ) : subscriptions.length === 0 ? (
-          <p className="p-8 text-center num-meta">
-            No recurring subscriptions match your current view.
-          </p>
-        ) : (
-          <div className="divide-y divide-border">
-            {subscriptions.map((sub) => (
-              <div
-                key={sub.id}
-                className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-surface-alt/40 transition-colors"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="text-sm font-medium text-fg overflow-hidden text-ellipsis whitespace-nowrap">
-                      {sub.subscription_name}
-                    </span>
-                    <span className="num-meta shrink-0">
-                      ·{" "}
-                      {(sub.subscription_category || "Generic").charAt(0).toUpperCase() +
-                        (sub.subscription_category || "Generic").slice(1)}
-                    </span>
-                  </div>
-                  <p className="num-meta mt-0.5 tabular-nums overflow-hidden text-ellipsis whitespace-nowrap">
-                    Started {formatLogDate(sub.start_date || sub.created_at)} · Every{" "}
-                    {sub.length || 30} days · Next {formatLogDate(sub.next_billing_date)}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <span className="num-supporting tabular-nums text-fg">
-                    {formatMoney(sub.amount)}
-                  </span>
-
-                  <RowActionButtons
-                    itemLabel={sub.subscription_name}
-                    onEdit={() => setModalState({ open: true, item: sub })}
-                    isConfirming={confirmDeleteId === sub.id}
-                    onRequestConfirm={() => setConfirmDeleteId(sub.id)}
-                    onCancelConfirm={() => setConfirmDeleteId(null)}
-                    onDelete={() => deleteMutation.mutate(sub.id)}
-                    isDeleting={deleteMutation.isPending}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Pagination Footer */}
-        {pagination.totalPages > 1 && (
-          <div className="px-4 py-3 bg-surface-alt border-t border-border flex items-center justify-between text-xs">
-            <span className="num-meta">
-              Page {pagination.currentPage} of {pagination.totalPages}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!pagination.hasPrevPage}
-                onClick={() => setFilters((prev) => ({ ...prev, page: prev.page - 1 }))}
-              >
-                Previous
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!pagination.hasNextPage}
-                onClick={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <SubscriptionFormModal
-        isOpen={modalState.open}
-        editingSubscription={modalState.item}
-        onClose={() => setModalState({ open: false, item: null })}
-      />
+        <FilterAmount
+          id="filter-min"
+          label="Min amount"
+          value={filters.amount_gte}
+          placeholder="₺0.00"
+          onChange={(val) => updateFilter("amount_gte", val)}
+        />
+        <FilterAmount
+          id="filter-max"
+          label="Max amount"
+          value={filters.amount_lte}
+          placeholder="Any"
+          onChange={(val) => updateFilter("amount_lte", val)}
+        />
+        <FilterSelect
+          id="filter-sort"
+          label="Sort by"
+          value={filters.sort}
+          onChange={(val) => updateFilter("sort", val)}
+          options={[
+            { value: "amount", label: "Amount" },
+            { value: "start_date", label: "Start date" },
+            { value: "subscription_category", label: "Category" },
+          ]}
+        />
+        <FilterSelect
+          id="filter-order"
+          label="Order"
+          value={filters.sort_order}
+          onChange={(val) => updateFilter("sort_order", val)}
+          options={[
+            { value: "desc", label: "Descending" },
+            { value: "asc", label: "Ascending" },
+          ]}
+        />
+      </FilterSheet>
     </div>
   );
 }
