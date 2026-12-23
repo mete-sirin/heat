@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { isRent } from "../schemas/subscriptionSchemas";
 import { getBreakdown } from "../services/summaryService";
 import {
   capitalize,
@@ -43,6 +44,14 @@ function parseDateOnly(dateStr) {
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
+// Same rule as the server: the day of the start date, or the last day of a shorter month
+function addMonths(date, months) {
+  const year = date.getFullYear();
+  const month = date.getMonth() + months;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  return new Date(year, month, Math.min(date.getDate(), daysInMonth));
+}
+
 function getSubscriptionCyclesInWindow(sub, startDateStr, endDateStr) {
   const startWindow = parseDateOnly(startDateStr);
   const endWindow = parseDateOnly(endDateStr);
@@ -57,6 +66,14 @@ function getSubscriptionCyclesInWindow(sub, startDateStr, endDateStr) {
   // Never bill for periods before the subscription's first billing date
   if (subStart > effectiveEnd) {
     return 0;
+  }
+
+  if (isRent(sub)) {
+    let payments = 0;
+    for (let i = 0; addMonths(subStart, i) <= effectiveEnd; i++) {
+      if (addMonths(subStart, i) >= startWindow) payments += 1;
+    }
+    return payments;
   }
 
   const cycleDays = Math.max(1, Number(sub.length) || 30);

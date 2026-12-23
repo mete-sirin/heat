@@ -44,26 +44,25 @@ const CATEGORY_OPTIONS = [...SUBSCRIPTION_CATEGORIES, RENT_CATEGORY].map((catego
   icon: <CategoryIcon category={category} className="h-4 w-4" />,
 }));
 
-const CYCLE_PRESETS = [7, 30, 365];
+const DEFAULT_CYCLE = 30;
+const CYCLE_PRESETS = [7, DEFAULT_CYCLE, 365];
 
 const SUBSCRIPTION_TEXT = {
   noun: "subscription",
   amount: "Amount per cycle",
   name: "Service name",
   namePlaceholder: "Spotify, Netflix, iCloud",
-  cycle: "Renews every",
   startDate: "First billing date",
   startDateHint: "Renewals are counted from this date.",
 };
 
 const RENT_TEXT = {
   noun: "rent",
-  amount: "Rent per cycle",
+  amount: "Monthly rent",
   name: "Name",
   namePlaceholder: "Flat, office, parking",
-  cycle: "Paid every",
   startDate: "First payment date",
-  startDateHint: "Payments are counted from this date.",
+  startDateHint: "Due on this day every month, or on the last day of shorter months.",
 };
 
 export default function SubscriptionFormModal({
@@ -87,7 +86,8 @@ export default function SubscriptionFormModal({
   });
 
   const category = useWatch({ control: form.control, name: "subscriptionCategory" });
-  const text = category === RENT_CATEGORY ? RENT_TEXT : SUBSCRIPTION_TEXT;
+  const isRentForm = category === RENT_CATEGORY;
+  const text = isRentForm ? RENT_TEXT : SUBSCRIPTION_TEXT;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -236,7 +236,11 @@ export default function SubscriptionFormModal({
                       label="Category"
                       options={CATEGORY_OPTIONS}
                       value={field.value}
-                      onChange={field.onChange}
+                      onChange={(value) => {
+                        field.onChange(value);
+                        // Rent hides the cycle field, so an empty one must not block saving
+                        if (value === RENT_CATEGORY) form.setValue("length", DEFAULT_CYCLE);
+                      }}
                     />
                     <FormMessage />
                   </FormItem>
@@ -244,48 +248,50 @@ export default function SubscriptionFormModal({
               />
             )}
 
-            <FormField
-              control={form.control}
-              name="length"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{text.cycle}</FormLabel>
-                  <div className="flex items-center gap-2">
-                    <div className="relative min-w-0 flex-1">
-                      <FormControl>
-                        <Input
-                          type="text"
-                          inputMode="numeric"
-                          placeholder="30"
-                          className="pr-14"
-                          value={field.value ?? ""}
-                          onChange={(e) => {
-                            const digits = e.target.value.replace(/[^0-9]/g, "");
-                            field.onChange(digits === "" ? "" : Number(digits));
-                          }}
-                        />
-                      </FormControl>
-                      <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-fg-muted">
-                        days
-                      </span>
+            {!isRentForm && (
+              <FormField
+                control={form.control}
+                name="length"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Renews every</FormLabel>
+                    <div className="flex items-center gap-2">
+                      <div className="relative min-w-0 flex-1">
+                        <FormControl>
+                          <Input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="30"
+                            className="pr-14"
+                            value={field.value ?? ""}
+                            onChange={(e) => {
+                              const digits = e.target.value.replace(/[^0-9]/g, "");
+                              field.onChange(digits === "" ? "" : Number(digits));
+                            }}
+                          />
+                        </FormControl>
+                        <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-fg-muted">
+                          days
+                        </span>
+                      </div>
+                      {CYCLE_PRESETS.map((days) => (
+                        <button
+                          key={days}
+                          type="button"
+                          aria-label={`${days} days`}
+                          aria-pressed={field.value === days}
+                          onClick={() => form.setValue("length", days, { shouldValidate: true })}
+                          className="h-13 min-w-14 rounded-2xl border border-border-strong bg-surface px-3 text-sm font-medium text-fg-secondary transition-colors hover:text-fg aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-fg"
+                        >
+                          {days}
+                        </button>
+                      ))}
                     </div>
-                    {CYCLE_PRESETS.map((days) => (
-                      <button
-                        key={days}
-                        type="button"
-                        aria-label={`${days} days`}
-                        aria-pressed={field.value === days}
-                        onClick={() => form.setValue("length", days, { shouldValidate: true })}
-                        className="h-13 min-w-14 rounded-2xl border border-border-strong bg-surface px-3 text-sm font-medium text-fg-secondary transition-colors hover:text-fg aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-fg"
-                      >
-                        {days}
-                      </button>
-                    ))}
-                  </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             <FormField
               control={form.control}

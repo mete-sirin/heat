@@ -507,6 +507,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ### 3.2 Create Subscription
 * **Address:** `POST /api/v1/subscriptions`
 * **Side Effect:** If `startDate` $\le$ today in user's timezone, adds `amount` to user `balance` once. `next_billing_date` is the first date after today that is a multiple of `length` days from `startDate`, or `startDate` itself if it is in the future.
+* **Rent:** With `subscriptionCategory` `Rent`, `length` is still required but ignored. It is billed every month on the day of `startDate`, or on the last day of months that are too short.
 * **Request Body:**
   ```json
   {
@@ -544,7 +545,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 * **Address:** `PATCH /api/v1/subscriptions/:id`
 * **URL Param:** `:id` (Positive integer ID)
 * **Special Rule:** If `amount` is updated, **`currentAmount`** must also be provided.
-* **Side Effect:** If the value of `startDate` or `length` changes, `next_billing_date` is recalculated as in the create endpoint and returned as `nextBillingDate`. Moving `startDate` to today or earlier adds the first charge to `balance`; moving it to the future takes the charge back. `amount` only changes `balance` once the subscription has been charged.
+* **Side Effect:** If the value of `startDate` or `length` changes, or the category changes to or from `Rent`, `next_billing_date` is recalculated as in the create endpoint and returned as `nextBillingDate`. Moving `startDate` to today or earlier adds the first charge to `balance`; moving it to the future takes the charge back. `amount` only changes `balance` once the subscription has been charged.
 * **Design Decision:** In this single-user personal budget tracker, accepting previous state from the client is an intentional performance optimization to compute the balance delta without requiring an extra blocking `SELECT ... FOR UPDATE` database lock. Each user's data is isolated; see [Database & Query Highlights](../server/README.md#database--query-highlights).
 * **Request Body (at least one field):**
   ```json

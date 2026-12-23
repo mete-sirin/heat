@@ -2,7 +2,7 @@ import { useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getSubscriptions } from "../services/subscriptionsService";
 import { RENT_CATEGORY } from "../schemas/subscriptionSchemas";
-import { formatCycle, formatDaysUntil, formatShortDate } from "../utils/formatters";
+import { formatDaysUntil, formatShortDate } from "../utils/formatters";
 import Alert from "../ui/Alert";
 import Button from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
@@ -61,7 +61,7 @@ export default function RentPage() {
               key={rent.id}
               category={rent.subscription_category}
               title={rent.subscription_name}
-              meta={`Next ${formatShortDate(rent.next_billing_date)} · ${formatCycle(rent.length)}`}
+              meta={`Next ${formatShortDate(rent.next_billing_date)} · monthly`}
               amount={rent.amount}
               onClick={() => openSubscription(rent)}
             />
