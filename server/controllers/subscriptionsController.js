@@ -57,6 +57,7 @@ async function updateSubscription(req, res, next) {
       subscriptionObj,
       subscriptionId,
       req.user.id,
+      req.user.time_zone,
     );
 
   res.status(200).json({
