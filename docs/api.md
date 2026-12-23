@@ -10,12 +10,17 @@
 ## Authentication
 
 Protected routes use the `protect` middleware. Authentication is purely cookie-based:
-- **Cookie:** `access_token` (HTTP-only cookie set automatically on login/signup/password change, valid for 7 days).
+- **Cookie:** `access_token` (HTTP-only cookie set automatically on login and password change, valid for 7 days).
 - Requests from the browser automatically send this cookie with `credentials: "include"`.
 
 ---
 
 ## Global Response & Error Formats
+
+### Data Formats
+- Request bodies and create/update responses use camelCase. Query parameters and records returned by `GET` list and summary endpoints use snake_case.
+- Money read from the database (`amount` in `GET` records, `balance`, `budget`, `userBalance`, `total`) is returned as a string, e.g. `"84.50"`. Create/update responses echo the submitted `amount` and `budget` as numbers.
+- `balance` is the total spent in the current month, not the money left. It resets to `0` on the 1st at 00:00 UTC.
 
 ### Validation Errors (`400 Bad Request`)
 ```json
@@ -35,7 +40,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ```json
 {
   "status": "error",
-  "message": "The provided value already exists in the database."
+  "message": "An account or record with this value already exists."
 }
 ```
 
@@ -147,10 +152,10 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
         "id": 1,
         "fullName": "Mete Şirin",
         "email": "user@example.com",
-        "balance": 1250.50,
-        "budget": 3000.00,
+        "balance": "1250.50",
+        "budget": "3000.00",
         "isVerified": true,
-        "createdAt": "2026-09-04 18:13",
+        "createdAt": "2026-09-04 18:13:00",
         "time_zone": "Europe/Istanbul"
       }
     }
@@ -346,9 +351,9 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
             "user_id": 1,
             "spending_name": "Grocery Store",
             "spending_category": "Food",
-            "amount": 84.50,
+            "amount": "84.50",
             "payment_method": "creditCard",
-            "created_at": "2026-09-20 14:30"
+            "created_at": "2026-09-20 14:30:00"
           }
         ]
       },
@@ -391,7 +396,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
           "amount": 65.00,
           "paymentMethod": "creditCard"
         },
-        "userBalance": 1315.50
+        "userBalance": "1315.50"
       }
     }
     ```
@@ -402,7 +407,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 * **Address:** `PATCH /api/v1/spendings/:id`
 * **URL Param:** `:id` (Positive integer ID)
 * **Special Rule:** If `amount` is updated, **`currentAmount`** must also be provided in the payload to calculate the balance difference.
-* **Design Decision:** In this single-user personal budget tracker, accepting previous state from the client is an intentional performance optimization to compute the balance delta without requiring an extra blocking `SELECT ... FOR UPDATE` database lock. Each user's data is isolated; see [Architectural Trade-offs](../README.md#1-client-assisted-balance-deltas).
+* **Design Decision:** In this single-user personal budget tracker, accepting previous state from the client is an intentional performance optimization to compute the balance delta without requiring an extra blocking `SELECT ... FOR UPDATE` database lock. Each user's data is isolated; see [Database & Query Highlights](../server/README.md#database--query-highlights).
 * **Request Body (at least one field):**
   ```json
   {
@@ -425,7 +430,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
           "spendingName": "Updated Name",
           "amount": 50.00
         },
-        "userBalance": 1300.50
+        "userBalance": "1300.50"
       }
     }
     ```
@@ -444,7 +449,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
       "message": "Spending successfully deleted",
       "data": {
         "spendingId": 15,
-        "userBalance": 1250.50
+        "userBalance": "1250.50"
       }
     }
     ```
@@ -477,11 +482,11 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
             "user_id": 1,
             "subscription_name": "Spotify",
             "subscription_category": "Entertainment",
-            "amount": 10.99,
+            "amount": "10.99",
             "length": 30,
             "start_date": "2026-09-01",
             "next_billing_date": "2026-10-01",
-            "created_at": "2026-09-01 10:00"
+            "created_at": "2026-09-01 10:00:00"
           }
         ]
       },
@@ -508,7 +513,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
     "amount": 19.99,                  // Positive number (Required)
     "length": 30,                     // Positive integer cycle in days (Required)
     "startDate": "2026-09-23",        // ISO Date YYYY-MM-DD (Required)
-    "subscriptionCategory": "Streaming" // String (Optional, default: "generic")
+    "subscriptionCategory": "Streaming" // String (Optional, default: "Generic")
   }
   ```
 * **Returns:**
@@ -527,7 +532,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
           "length": 30,
           "nextBillingDateValue": "2026-10-23"
         },
-        "userBalance": 1270.49
+        "userBalance": "1270.49"
       }
     }
     ```
@@ -538,13 +543,15 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 * **Address:** `PATCH /api/v1/subscriptions/:id`
 * **URL Param:** `:id` (Positive integer ID)
 * **Special Rule:** If `amount` is updated, **`currentAmount`** must also be provided.
-* **Design Decision:** In this single-user personal budget tracker, accepting previous state from the client is an intentional performance optimization to compute the balance delta without requiring an extra blocking `SELECT ... FOR UPDATE` database lock. Each user's data is isolated; see [Architectural Trade-offs](../README.md#1-client-assisted-balance-deltas).
+* **Side Effect:** If `startDate` or `length` is updated, `next_billing_date` is recalculated as `startDate + length (days)` and returned as `nextBillingDate`.
+* **Design Decision:** In this single-user personal budget tracker, accepting previous state from the client is an intentional performance optimization to compute the balance delta without requiring an extra blocking `SELECT ... FOR UPDATE` database lock. Each user's data is isolated; see [Database & Query Highlights](../server/README.md#database--query-highlights).
 * **Request Body (at least one field):**
   ```json
   {
     "subscriptionName": "Updated Name",    // Optional
     "subscriptionCategory": "Updated Cat", // Optional
     "length": 30,                          // Optional
+    "startDate": "2026-09-23",             // Optional, ISO Date YYYY-MM-DD
     "amount": 15.99,                       // Optional (requires currentAmount)
     "currentAmount": 19.99                 // Required if amount is provided
   }
@@ -559,9 +566,12 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
         "subscription": {
           "id": 5,
           "subscriptionName": "Updated Name",
-          "amount": 15.99
+          "length": 30,
+          "startDate": "2026-09-23",
+          "amount": 15.99,
+          "nextBillingDate": "2026-10-23"
         },
-        "userBalance": 1266.49
+        "userBalance": "1266.49"
       }
     }
     ```
@@ -580,21 +590,21 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
       "message": "Subscription successfully deleted",
       "data": {
         "subscriptionId": 5,
-        "userBalance": 1250.50
+        "userBalance": "1250.50"
       }
     }
     ```
 
 ---
 
-## 4. Summary Endpoint (`/api/v1/summary`)
+## 4. Summary Endpoints (`/api/v1/summary`)
 
 *All Summary routes are **Protected**.*
 
 ### 4.1 Get Dashboard / Monthly Summary
 * **Address:** `GET /api/v1/summary`
 * **Access:** Protected
-* **Description:** Retrieves the user's budget and balance, current month's spendings (filtered by user's timezone month boundaries), and all subscriptions ordered by amount descending.
+* **Description:** Retrieves the user's budget and balance, the 6 most recent spendings of the current month (month boundaries in the user's timezone), the 5 most expensive subscriptions, and `spendingCount`, the total number of spendings this month.
 * **Returns:**
   * `200 OK`
     ```json
@@ -603,17 +613,17 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
       "data": {
         "user": {
           "full_name": "Mete Şirin",
-          "budget": 3000.00,
-          "balance": 1250.50
+          "budget": "3000.00",
+          "balance": "1250.50"
         },
         "spendings": [
           {
             "id": 14,
             "spending_name": "Grocery Store",
             "spending_category": "Food",
-            "amount": 84.50,
+            "amount": "84.50",
             "payment_method": "creditCard",
-            "created_at": "2026-09-20 14:30"
+            "created_at": "2026-09-20 14:30:00"
           }
         ],
         "subscriptions": [
@@ -621,13 +631,56 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
             "id": 4,
             "subscription_name": "Spotify",
             "subscription_category": "Entertainment",
-            "amount": 10.99,
-            "next_billing_date": "2026-10-01"
+            "amount": "10.99",
+            "length": 30,
+            "start_date": "2026-09-01",
+            "next_billing_date": "2026-10-01",
+            "created_at": "2026-09-01 10:00:00"
+          }
+        ],
+        "spendingCount": 12
+      }
+    }
+    ```
+
+---
+
+### 4.2 Get Spending Breakdown
+* **Address:** `GET /api/v1/summary/breakdown`
+* **Access:** Protected
+* **Description:** Totals spendings by category and by payment method for a date range, both ordered by total descending. Also returns all of the user's subscriptions, which are not filtered by the date range.
+* **Query Parameters (all optional, interpreted in the user's timezone):**
+  * `start_date`: `YYYY-MM-DD` (Default: first day of the current month)
+  * `end_date`: `YYYY-MM-DD`, inclusive (Default: today)
+* **Returns:**
+  * `200 OK`
+    ```json
+    {
+      "status": "success",
+      "data": {
+        "categories": [
+          { "spending_category": "Food", "total": "420.75", "count": 9 }
+        ],
+        "paymentMethods": [
+          { "payment_method": "creditCard", "total": "420.75", "count": 9 }
+        ],
+        "subscriptions": [
+          {
+            "id": 4,
+            "user_id": 1,
+            "subscription_name": "Spotify",
+            "subscription_category": "Entertainment",
+            "amount": "10.99",
+            "length": 30,
+            "start_date": "2026-09-01",
+            "next_billing_date": "2026-10-01",
+            "created_at": "2026-09-01T07:00:00.000Z"
           }
         ]
       }
     }
     ```
+  * `400 Bad Request`: Date is not in `YYYY-MM-DD` format.
 
 ---
 
@@ -642,7 +695,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ### 5.2 Readiness Probe (Database Check)
 * **Address:** `GET /api/v1/health/readiness`
 * **Description:** Executes `SELECT 1` against the MySQL database.
-* **Returns:** `200 OK` `{"status": "ok"}`
+* **Returns:** `200 OK` `{"status": "ok"}`, or `500` `{"status": "error", "message": "..."}` if the database is unreachable
 
 ---
 
