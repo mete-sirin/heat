@@ -1,5 +1,6 @@
 import cron from "node-cron";
 import db from "../db.js";
+import { getNextBillingDate, isRent } from "../utils/helperFunctions.js";
 async function runBilling() {
   const connection = await db.getConnection();
   try {
@@ -18,10 +19,23 @@ async function runBilling() {
           "update users set balance = balance + ? where id = ?",
           updateUserValues,
         );
-        await connection.execute(
-          "update subscriptions set next_billing_date = date_add(next_billing_date, interval ? day) where id = ?",
-          [subscription.length, subscription.id],
-        );
+        if (isRent(subscription.subscription_category)) {
+          const nextBillingDate = getNextBillingDate(
+            subscription.start_date,
+            subscription.length,
+            subscription.next_billing_date,
+            subscription.subscription_category,
+          );
+          await connection.execute(
+            "update subscriptions set next_billing_date = ? where id = ?",
+            [nextBillingDate, subscription.id],
+          );
+        } else {
+          await connection.execute(
+            "update subscriptions set next_billing_date = date_add(next_billing_date, interval ? day) where id = ?",
+            [subscription.length, subscription.id],
+          );
+        }
         await connection.commit();
         console.log(
           `User : ${subscription.user_id} User balance is getting updated. Amount : ${subscription.amount}`,

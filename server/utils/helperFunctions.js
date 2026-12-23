@@ -157,19 +157,39 @@ function buildUpdateUserQuery(userInformationObj, userId) {
   };
 }
 
+// Rent is stored as a subscription with this category
+function isRent(subscriptionCategory) {
+  return String(subscriptionCategory ?? "").trim().toLowerCase() === "rent";
+}
+
 /**
  * Finds the first billing date after today.
  * A subscription that has not started yet is first billed on its start date.
+ * Rent ignores length: it is billed every month on the day of its start date,
+ * or on the last day of months that are too short.
  *
  * @param {string} startDate - Start date as YYYY-MM-DD.
  * @param {number} length - Days between two charges.
  * @param {string} today - Current date as YYYY-MM-DD.
+ * @param {string} subscriptionCategory - Category, which decides between days and months.
  * @returns {string} Next billing date as YYYY-MM-DD.
  */
-function getNextBillingDate(startDate, length, today) {
+function getNextBillingDate(startDate, length, today, subscriptionCategory) {
   const start = DateTime.fromISO(startDate, { zone: "utc" });
-  const daysSinceStart = DateTime.fromISO(today, { zone: "utc" }).diff(start, "days").days;
+  const current = DateTime.fromISO(today, { zone: "utc" });
+  const daysSinceStart = current.diff(start, "days").days;
   if (daysSinceStart < 0) return startDate;
+
+  if (isRent(subscriptionCategory)) {
+    // Always count from the start date, so the 31st comes back after a short month
+    let months = Math.floor(current.diff(start, "months").months);
+    let next;
+    do {
+      months += 1;
+      next = start.plus({ months });
+    } while (next <= current);
+    return next.toISODate();
+  }
 
   const cycles = Math.floor(daysSinceStart / length) + 1;
   return start.plus({ days: cycles * length }).toISODate();
@@ -195,6 +215,7 @@ export {
   getCurrentMonthUTCRange,
   formatCreatedAtForUser,
   buildUpdateUserQuery,
+  isRent,
   getNextBillingDate,
   getTodayForUser,
   formatUserTimeToUTc,
