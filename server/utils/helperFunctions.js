@@ -157,6 +157,30 @@ function buildUpdateUserQuery(userInformationObj, userId) {
   };
 }
 
+/**
+ * Finds the first billing date after today.
+ * A subscription that has not started yet is first billed on its start date.
+ *
+ * @param {string} startDate - Start date as YYYY-MM-DD.
+ * @param {number} length - Days between two charges.
+ * @param {string} today - Current date as YYYY-MM-DD.
+ * @returns {string} Next billing date as YYYY-MM-DD.
+ */
+function getNextBillingDate(startDate, length, today) {
+  const start = DateTime.fromISO(startDate, { zone: "utc" });
+  const daysSinceStart = DateTime.fromISO(today, { zone: "utc" }).diff(start, "days").days;
+  if (daysSinceStart < 0) return startDate;
+
+  const cycles = Math.floor(daysSinceStart / length) + 1;
+  return start.plus({ days: cycles * length }).toISODate();
+}
+
+function getTodayForUser(userTimezone) {
+  return DateTime.now()
+    .setZone(userTimezone || "UTC")
+    .toISODate();
+}
+
 function formatUserTimeToUTc(timeValue) {
   const userTime = DateTime.fromISO(timeValue);
   const formattedTime = userTime.setZone("utc").toISODate();
@@ -171,5 +195,7 @@ export {
   getCurrentMonthUTCRange,
   formatCreatedAtForUser,
   buildUpdateUserQuery,
+  getNextBillingDate,
+  getTodayForUser,
   formatUserTimeToUTc,
 };

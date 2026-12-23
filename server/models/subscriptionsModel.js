@@ -1,9 +1,10 @@
-import { DateTime } from "luxon";
 import db from "../db.js";
 import ErrorApi from "../utils/ErrorApi.js";
 import {
   buildSelectQuery,
   formatCreatedAtForUser,
+  getNextBillingDate,
+  getTodayForUser,
   sanitizeSubscriptionInput,
 } from "../utils/helperFunctions.js";
 
@@ -57,9 +58,14 @@ async function getSubscriptions(userId, queryObj, userTimezone) {
   };
 }
 
+// The first charge moves next_billing_date past start_date, so until then they are equal.
+function hasBeenCharged(subscriptionRow) {
+  return subscriptionRow.next_billing_date > subscriptionRow.start_date;
+}
+
 async function deleteSubscription(subscriptionId, userId) {
-  const getSubscriptionAmountQuery =
-    "select amount from subscriptions where id = ? and user_id = ?";
+  const getSubscriptionQuery =
+    "select amount, start_date, next_billing_date from subscriptions where id = ? and user_id = ?";
   const deleteSubscriptionQuery =
     "delete from subscriptions where id = ? and user_id = ?";
   const updateBalanceQuery =
@@ -69,7 +75,7 @@ async function deleteSubscription(subscriptionId, userId) {
   try {
     await connection.beginTransaction();
     const [subscriptionRow] = await connection.execute(
-      getSubscriptionAmountQuery,
+      getSubscriptionQuery,
       [subscriptionId, userId],
     );
     if (!subscriptionRow.length) {
@@ -78,7 +84,12 @@ async function deleteSubscription(subscriptionId, userId) {
     const subscriptionAmount = subscriptionRow[0].amount;
 
     await connection.execute(deleteSubscriptionQuery, [subscriptionId, userId]);
-    await connection.execute(updateBalanceQuery, [subscriptionAmount, userId]);
+    if (hasBeenCharged(subscriptionRow[0])) {
+      await connection.execute(updateBalanceQuery, [
+        subscriptionAmount,
+        userId,
+      ]);
+    }
     const [userRows] = await connection.execute(selectBalanceQuery, [userId]);
     await connection.commit();
     return {
@@ -93,54 +104,60 @@ async function deleteSubscription(subscriptionId, userId) {
   }
 }
 
-async function updateSubscription(subscriptionObj, subscriptionId, userId) {
+async function updateSubscription(
+  subscriptionObj,
+  subscriptionId,
+  userId,
+  userTimeZone,
+) {
   const { query, values } = sanitizeSubscriptionInput(
     subscriptionObj,
     subscriptionId,
     userId,
   );
-  const amountHasChanged = query.includes("amount");
-  const billingCycleHasChanged =
-    subscriptionObj.startDate !== undefined ||
-    subscriptionObj.length !== undefined;
+  const getSubscriptionQuery =
+    "select amount, start_date, length, next_billing_date from subscriptions where id = ? and user_id = ?";
   const updateBalanceQuery =
-    "update users set balance = balance - ? where id = ? ";
+    "update users set balance = balance + ? where id = ?";
   const selectUserBalanceQuery = "select balance from users where id = ?";
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    const [subscriptionUpdateResults] = await connection.execute(query, values);
-    if (subscriptionUpdateResults.affectedRows === 0) {
+    const [currentRows] = await connection.execute(getSubscriptionQuery, [
+      subscriptionId,
+      userId,
+    ]);
+    if (!currentRows.length) {
       throw new ErrorApi("No subscription was found with the provided ID", 400);
     }
+    const current = currentRows[0];
+    await connection.execute(query, values);
+
+    // The client sends these fields on every edit, so compare them with the stored values
+    const startDate = subscriptionObj.startDate ?? current.start_date;
+    const length = subscriptionObj.length ?? current.length;
+    const billingCycleHasChanged =
+      startDate !== current.start_date || length !== current.length;
+    const today = getTodayForUser(userTimeZone);
 
     let updatedNextBillingDate;
     if (billingCycleHasChanged) {
-      const [subRows] = await connection.execute(
-        "select start_date, length from subscriptions where id = ? and user_id = ?",
-        [subscriptionId, userId],
+      updatedNextBillingDate = getNextBillingDate(startDate, length, today);
+      await connection.execute(
+        "update subscriptions set next_billing_date = ? where id = ? and user_id = ?",
+        [updatedNextBillingDate, subscriptionId, userId],
       );
-      if (subRows.length > 0) {
-        const effectiveStart = String(subRows[0].start_date).slice(0, 10);
-        const effectiveLength = Number(subRows[0].length);
-        updatedNextBillingDate = DateTime.fromISO(effectiveStart)
-          .setZone("utc")
-          .plus({ days: effectiveLength })
-          .toISODate();
-        await connection.execute(
-          "update subscriptions set next_billing_date = ? where id = ? and user_id = ?",
-          [updatedNextBillingDate, subscriptionId, userId],
-        );
-      }
     }
 
-    if (amountHasChanged) {
-      const updateBalanceValue =
-        subscriptionObj.currentAmount - subscriptionObj.amount;
-      await connection.execute(updateBalanceQuery, [
-        updateBalanceValue,
-        userId,
-      ]);
+    // Moving the start date can add the first charge or take it back
+    const wasCharged = hasBeenCharged(current);
+    const isCharged = billingCycleHasChanged ? startDate <= today : wasCharged;
+    const oldAmount = subscriptionObj.currentAmount ?? Number(current.amount);
+    const newAmount = subscriptionObj.amount ?? Number(current.amount);
+    const balanceChange =
+      (isCharged ? newAmount : 0) - (wasCharged ? oldAmount : 0);
+    if (balanceChange !== 0) {
+      await connection.execute(updateBalanceQuery, [balanceChange, userId]);
     }
 
     const [userRows] = await connection.execute(selectUserBalanceQuery, [
@@ -177,10 +194,8 @@ async function uploadSubscription(subscriptionObj, userId, userTimeZone) {
     "insert into subscriptions (subscription_name, subscription_category, amount, start_date, length, user_id, next_billing_date) values (?, ?, ?, ?, ?, ?, ?)";
 
   const category = subscriptionCategory ?? "Generic";
-  const nextBillingDateValue = DateTime.fromISO(startDate)
-    .setZone("utc")
-    .plus({ days: length })
-    .toISODate();
+  const today = getTodayForUser(userTimeZone);
+  const nextBillingDateValue = getNextBillingDate(startDate, length, today);
   const insertSubscriptionValues = [
     subscriptionName,
     category,
@@ -197,9 +212,7 @@ async function uploadSubscription(subscriptionObj, userId, userTimeZone) {
 
   const getUserBalanceQuery = "select balance from users where id = ?";
 
-  const zone = userTimeZone || "UTC";
-  const todayInUserTz = DateTime.now().setZone(zone).toISODate();
-  const isStartingTodayOrPast = startDate <= todayInUserTz;
+  const isStartingTodayOrPast = startDate <= today;
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -225,9 +238,7 @@ async function uploadSubscription(subscriptionObj, userId, userTimeZone) {
         amount,
         startDate,
         length,
-        nextBillingDateValue: DateTime.fromISO(startDate)
-          .plus({ days: length })
-          .toISODate(),
+        nextBillingDateValue,
       },
       userBalance: userRows[0]?.balance,
     };
