@@ -1,31 +1,29 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getBreakdown } from "../services/summaryService";
-import { formatMoney, formatPaymentMethod, getTodayIsoDate } from "../utils/formatters";
+import {
+  capitalize,
+  formatMoney,
+  formatPaymentMethod,
+  getTodayIsoDate,
+} from "../utils/formatters";
 import { DateRangePicker } from "../components/ui/date-range-picker";
+import Alert from "../ui/Alert";
+import { CategoryBadge } from "../ui/CategoryIcon";
+import EmptyState from "../ui/EmptyState";
+import Money from "../ui/Money";
+import PageHeader from "../ui/PageHeader";
+import PageLoader from "../ui/PageLoader";
 
-// Solid, flat industrial-warm categorical palette (no gradients)
-const CATEGORY_COLORS = [
-  "#df914c", // copper amber (primary)
-  "#4c9a72", // muted forest green
-  "#5c87b8", // slate steel blue
-  "#d47459", // terracotta rust
-  "#b89d4f", // ochre gold
-  "#8b6fb0", // muted plum
-  "#5da399", // desaturated teal
-  "#c46d85", // dusty rose
-  "#7d8a96", // cool iron grey
-];
-
-// Dedicated semantic colors for payment methods
-const PAYMENT_METHOD_COLORS = {
-  creditCard: "#5c87b8", // slate steel blue
-  debitCard: "#5da399", // desaturated teal
-  cash: "#4c9a72", // muted forest green
-  qr: "#df914c", // copper amber
+// Colour follows the method, never its rank. The order is part of the design: neighbouring
+// segments stay distinguishable with colour-blind vision only in this sequence.
+const PAYMENT_COLORS = {
+  creditCard: "var(--series-1)",
+  cash: "var(--series-2)",
+  debitCard: "var(--series-3)",
+  qr: "var(--series-4)",
 };
-const DEFAULT_PAYMENT_COLOR = "#b89d4f"; // ochre gold fallback
+const PAYMENT_ORDER = Object.keys(PAYMENT_COLORS);
 
 function getDefaultStartDateIso() {
   const now = new Date();
@@ -34,12 +32,6 @@ function getDefaultStartDateIso() {
   const month = String(oneMonthAgo.getMonth() + 1).padStart(2, "0");
   const day = String(oneMonthAgo.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-function normalizeCategory(raw) {
-  const cleaned = String(raw || "Generic").trim();
-  if (!cleaned) return "Generic";
-  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 
 function parseDateOnly(dateStr) {
@@ -90,61 +82,15 @@ function getSubscriptionCyclesInWindow(sub, startDateStr, endDateStr) {
   return count;
 }
 
-function CategoryChartTooltip({ active, payload }) {
-  if (!active || !payload || !payload.length) return null;
-  const item = payload[0]?.payload;
-  if (!item) return null;
-
-  return (
-    <div className="bg-surface border border-border rounded-sm p-2.5 shadow-sm text-xs">
-      <p className="font-bold text-fg mb-1">{item.category}</p>
-      <p className="num-supporting tabular-nums">{formatMoney(item.total)}</p>
-      <p className="num-meta mt-0.5 tabular-nums">
-        {item.share.toFixed(1)}% of total ({item.entries} {item.entries === 1 ? "entry" : "entries"}
-        )
-      </p>
-      {(item.spendingsTotal > 0 || item.subscriptionsTotal > 0) && (
-        <p className="num-meta mt-1 pt-1 border-t border-border tabular-nums">
-          {formatMoney(item.spendingsTotal)} one-off · {formatMoney(item.subscriptionsTotal)}{" "}
-          recurring
-        </p>
-      )}
-    </div>
-  );
-}
-
-function PaymentChartTooltip({ active, payload }) {
-  if (!active || !payload || !payload.length) return null;
-  const item = payload[0]?.payload;
-  if (!item) return null;
-
-  return (
-    <div className="bg-surface border border-border rounded-sm p-2.5 shadow-sm text-xs">
-      <p className="font-bold text-fg mb-1">{item.label}</p>
-      <p className="num-supporting tabular-nums">{formatMoney(item.total)}</p>
-      <p className="num-meta mt-0.5 tabular-nums">
-        {item.share.toFixed(1)}% of spendings ({item.entries}{" "}
-        {item.entries === 1 ? "entry" : "entries"})
-      </p>
-      {item.entries > 0 && (
-        <p className="num-meta mt-1 pt-1 border-t border-border tabular-nums">
-          Avg {formatMoney(item.total / item.entries)} / transaction
-        </p>
-      )}
-    </div>
-  );
-}
-
 export default function BreakdownPage() {
   const [dateRange, setDateRange] = useState(() => ({
     startDate: getDefaultStartDateIso(),
     endDate: getTodayIsoDate(),
   }));
-  const [activeView, setActiveView] = useState("all"); // "all" | "categories" | "payments"
 
   const { startDate, endDate } = dateRange;
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error, isPlaceholderData } = useQuery({
     queryKey: ["breakdown", startDate, endDate],
     queryFn: () =>
       getBreakdown({
@@ -152,6 +98,7 @@ export default function BreakdownPage() {
         endDate,
       }),
     enabled: Boolean(startDate && endDate && startDate <= endDate),
+    placeholderData: keepPreviousData,
   });
 
   const categoryBreakdown = useMemo(() => {
@@ -183,7 +130,7 @@ export default function BreakdownPage() {
         const amount = Number(c.total ?? 0);
         const count = Number(c.count ?? 0);
         if (amount <= 0 && count <= 0) continue;
-        const cat = normalizeCategory(c.spending_category);
+        const cat = capitalize(c.spending_category);
         const bucket = ensureCategory(cat);
         bucket.total += amount;
         bucket.spendingsTotal += amount;
@@ -195,7 +142,7 @@ export default function BreakdownPage() {
       for (const s of spendings) {
         const amount = Number(s.amount ?? 0);
         if (amount <= 0) continue;
-        const cat = normalizeCategory(s.spending_category);
+        const cat = capitalize(s.spending_category);
         const bucket = ensureCategory(cat);
         bucket.total += amount;
         bucket.spendingsTotal += amount;
@@ -212,7 +159,7 @@ export default function BreakdownPage() {
       if (cycles <= 0) continue;
 
       const subTotal = unitAmount * cycles;
-      const cat = normalizeCategory(sub.subscription_category);
+      const cat = capitalize(sub.subscription_category);
       const bucket = ensureCategory(cat);
       bucket.total += subTotal;
       bucket.subscriptionsTotal += subTotal;
@@ -223,9 +170,8 @@ export default function BreakdownPage() {
 
     const categoryList = Array.from(map.values())
       .sort((a, b) => b.total - a.total)
-      .map((item, idx) => ({
+      .map((item) => ({
         ...item,
-        color: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
         share: grandTotal > 0 ? (item.total / grandTotal) * 100 : 0,
       }));
 
@@ -288,10 +234,10 @@ export default function BreakdownPage() {
     }
 
     const methods = Array.from(map.values())
-      .sort((a, b) => b.total - a.total)
+      .sort((a, b) => PAYMENT_ORDER.indexOf(a.method) - PAYMENT_ORDER.indexOf(b.method))
       .map((item) => ({
         ...item,
-        color: PAYMENT_METHOD_COLORS[item.method] || DEFAULT_PAYMENT_COLOR,
+        color: PAYMENT_COLORS[item.method] || "var(--border-strong)",
         share: grandTotal > 0 ? (item.total / grandTotal) * 100 : 0,
       }));
 
@@ -303,310 +249,130 @@ export default function BreakdownPage() {
     };
   }, [data]);
 
-  const showCategories = activeView === "all" || activeView === "categories";
-  const showPayments = activeView === "all" || activeView === "payments";
+  const { categories, grandTotal, totalOneOff, totalRecurring } = categoryBreakdown;
+  const { methods, totalEntries } = paymentBreakdown;
+  const largestTotal = categories[0]?.total ?? 0;
+
+  let content;
+  if (isLoading) {
+    content = <PageLoader label="Loading breakdown" />;
+  } else if (isError) {
+    content = <Alert>{error?.message || "Could not load breakdown data."}</Alert>;
+  } else if (categories.length === 0) {
+    content = (
+      <EmptyState title="Nothing in this period" hint="Pick another date range to see a breakdown." />
+    );
+  } else {
+    content = (
+      <div
+        className={`flex flex-col gap-9 transition-opacity lg:gap-12 ${isPlaceholderData ? "opacity-50" : ""}`}
+      >
+        <section>
+          <p className="text-base text-fg-secondary">Total outflow</p>
+          <p className="num-hero mt-1">
+            <Money value={grandTotal} />
+          </p>
+          <p className="mt-3 text-base text-fg-secondary">
+            {formatMoney(totalOneOff)} spendings
+            <br className="sm:hidden" />
+            <span className="hidden sm:inline"> · </span>
+            {formatMoney(totalRecurring)} subscriptions
+          </p>
+        </section>
+
+        <div className="grid gap-9 lg:grid-cols-[3fr_2fr] lg:items-start lg:gap-8">
+          <section className="flex min-w-0 flex-col gap-3">
+            <h2 className="text-xl font-medium tracking-tight text-fg">By category</h2>
+            <ul className="flex flex-col gap-6 rounded-3xl border border-border bg-surface p-5 sm:p-6">
+              {categories.map((item) => (
+                <li key={item.category} className="flex items-start gap-3.5">
+                  <CategoryBadge category={item.category} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="truncate text-base font-medium text-fg">{item.category}</h3>
+                      <span className="num-supporting shrink-0">{formatMoney(item.total)}</span>
+                    </div>
+                    {/* Bars are scaled to the largest category, so small ones stay comparable */}
+                    <div className="mt-1.5 h-2" aria-hidden="true">
+                      <div
+                        className="h-full min-w-2 rounded-r-full bg-accent"
+                        style={{ width: `${(item.total / largestTotal) * 100}%` }}
+                      />
+                    </div>
+                    <div className="num-meta mt-1.5 flex justify-between gap-3">
+                      <span className="truncate">
+                        {item.entries} {item.entries === 1 ? "entry" : "entries"}
+                        {item.subscriptionsTotal > 0 && item.spendingsTotal > 0
+                          ? `, ${formatMoney(item.subscriptionsTotal)} from subscriptions`
+                          : ""}
+                      </span>
+                      <span className="shrink-0 tabular-nums">{item.share.toFixed(1)}%</span>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="flex min-w-0 flex-col gap-3">
+            <h2 className="text-xl font-medium tracking-tight text-fg">By payment method</h2>
+            {methods.length === 0 ? (
+              <EmptyState
+                title="No spendings in this period"
+                hint="Subscriptions are not split by payment method."
+              />
+            ) : (
+              <div className="rounded-3xl border border-border bg-surface p-5 sm:p-6">
+                <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+                  {methods.map((item) => (
+                    <div
+                      key={item.method}
+                      className="min-w-1"
+                      style={{ flexGrow: item.share, flexBasis: 0, backgroundColor: item.color }}
+                    />
+                  ))}
+                </div>
+                <ul className="mt-5 flex flex-col gap-5">
+                  {methods.map((item) => (
+                    <li key={item.method} className="flex items-start gap-3">
+                      <span
+                        className="mt-1.5 h-3 w-3 shrink-0 rounded-full"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <h3 className="truncate text-base font-medium text-fg">{item.label}</h3>
+                          <span className="num-supporting shrink-0">{formatMoney(item.total)}</span>
+                        </div>
+                        <div className="num-meta flex justify-between gap-3">
+                          <span className="truncate">
+                            {item.entries} {item.entries === 1 ? "payment" : "payments"}, avg{" "}
+                            {formatMoney(item.total / item.entries)}
+                          </span>
+                          <span className="shrink-0 tabular-nums">{item.share.toFixed(1)}%</span>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <p className="num-meta mt-5 border-t border-border pt-4">
+                  {totalEntries} one-off {totalEntries === 1 ? "payment" : "payments"}. Subscriptions
+                  are not included.
+                </p>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Overview & Interactive Date Range Picker Card */}
-      <section className="bg-surface border border-border rounded-md p-4 sm:p-5 flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-3.5 border-b border-border">
-          <div className="min-w-0">
-            <h1 className="font-display text-lg font-bold text-fg">Breakdown</h1>
-            <p className="num-meta mt-0.5">Outflow &amp; payment analytics</p>
-          </div>
-
-          <DateRangePicker startDate={startDate} endDate={endDate} onChange={setDateRange} />
-        </div>
-
-        {isLoading ? (
-          <div className="h-20 bg-surface-alt rounded-sm animate-pulse" />
-        ) : isError ? (
-          <div
-            role="alert"
-            className="p-3.5 rounded-sm bg-error-bg border border-error text-error text-xs font-medium"
-          >
-            {error?.message || "Could not load breakdown data."}
-          </div>
-        ) : (
-          <>
-            {/* Hero Total Outflow + Supporting Split */}
-            <div className="flex flex-col gap-1">
-              <p className="num-meta">Total outflow</p>
-              <h2 className="num-hero tabular-nums">{formatMoney(categoryBreakdown.grandTotal)}</h2>
-              <p className="num-supporting tabular-nums mt-0.5">
-                {formatMoney(categoryBreakdown.totalOneOff)} spendings ·{" "}
-                {formatMoney(categoryBreakdown.totalRecurring)} subscriptions
-              </p>
-            </div>
-
-            {/* View Selector Tabs */}
-            <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-border">
-              {[
-                { id: "all", label: "All breakdowns" },
-                { id: "categories", label: "Categories" },
-                { id: "payments", label: "Payment methods" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveView(tab.id)}
-                  className={`px-2.5 py-1.5 text-xs font-medium rounded-xs border transition-colors cursor-pointer truncate text-center ${
-                    activeView === tab.id
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border bg-surface-alt text-fg-secondary hover:text-fg hover:border-fg-muted"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </section>
-
-      {/* Category Breakdown Section */}
-      {!isLoading && !isError && showCategories && (
-        <section className="bg-surface border border-border rounded-md p-4 sm:p-5 flex flex-col gap-4">
-          <div className="border-b border-border pb-3 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="font-display text-base font-bold text-fg truncate">
-                Category breakdown
-              </h2>
-              <p className="num-meta mt-0.5">Spendings &amp; subscriptions</p>
-            </div>
-            {categoryBreakdown.categories.length > 0 && (
-              <span className="num-meta tabular-nums shrink-0">
-                {categoryBreakdown.totalCategories}{" "}
-                {categoryBreakdown.totalCategories === 1 ? "category" : "categories"}
-              </span>
-            )}
-          </div>
-
-          {categoryBreakdown.categories.length === 0 ? (
-            <div className="py-8 text-center border-t border-border flex flex-col gap-1">
-              <p className="text-sm font-medium text-fg">
-                No spendings or subscriptions in this date range
-              </p>
-              <p className="num-meta">Tap the date range button above to pick another period.</p>
-            </div>
-          ) : (
-            <>
-              {/* Category Donut Chart */}
-              <div className="w-full h-60 pt-1">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={categoryBreakdown.categories}
-                      dataKey="total"
-                      nameKey="category"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={58}
-                      outerRadius={92}
-                      paddingAngle={2}
-                      stroke="var(--color-surface)"
-                      strokeWidth={2}
-                      isAnimationActive={false}
-                    >
-                      {categoryBreakdown.categories.map((entry) => (
-                        <Cell key={entry.category} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<CategoryChartTooltip />} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-
-              {/* Compact Category Legend */}
-              <div className="flex flex-wrap gap-x-4 gap-y-2 pt-2.5 border-t border-border">
-                {categoryBreakdown.categories.map((item) => (
-                  <div key={item.category} className="flex items-center gap-1.5">
-                    <span
-                      className="w-2.5 h-2.5 rounded-xs shrink-0"
-                      style={{ backgroundColor: item.color }}
-                    />
-                    <span className="num-meta tabular-nums">
-                      {item.category} ({item.share.toFixed(0)}%)
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Ranked Category List */}
-              <div className="pt-3 border-t border-border flex flex-col gap-2.5">
-                <h3 className="font-display text-xs font-bold uppercase tracking-wider text-fg-muted">
-                  Category details
-                </h3>
-                <ul className="divide-y divide-border">
-                  {categoryBreakdown.categories.map((item) => (
-                    <li
-                      key={item.category}
-                      className="py-3 first:pt-1 last:pb-0 flex flex-col gap-2"
-                    >
-                      <div className="flex items-baseline justify-between gap-3">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-3 h-3 rounded-xs shrink-0"
-                            style={{ backgroundColor: item.color }}
-                          />
-                          <span className="text-sm font-semibold text-fg truncate">
-                            {item.category}
-                          </span>
-                        </div>
-                        <div className="flex items-baseline gap-2 shrink-0">
-                          <span className="num-supporting tabular-nums">
-                            {formatMoney(item.total)}
-                          </span>
-                          <span className="num-meta tabular-nums w-12 text-right">
-                            {item.share.toFixed(1)}%
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="w-full h-1.5 bg-surface-alt rounded-xs overflow-hidden">
-                        <div
-                          className="h-full"
-                          style={{
-                            width: `${Math.max(item.share, 2)}%`,
-                            backgroundColor: item.color,
-                          }}
-                        />
-                      </div>
-
-                      <p className="num-meta tabular-nums truncate">
-                        {item.entries} {item.entries === 1 ? "entry" : "entries"} ·{" "}
-                        {formatMoney(item.spendingsTotal)} spendings ·{" "}
-                        {formatMoney(item.subscriptionsTotal)} subscriptions
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </>
-          )}
-        </section>
-      )}
-
-      {/* Payment Method Breakdown Section (Second Chart) */}
-      {!isLoading && !isError && showPayments && (
-        <section className="bg-surface border border-border rounded-md p-4 sm:p-5 flex flex-col gap-4">
-          <div className="border-b border-border pb-3 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="font-display text-base font-bold text-fg truncate">Payment methods</h2>
-              <p className="num-meta mt-0.5">One-off spendings distribution</p>
-            </div>
-            {paymentBreakdown.methods.length > 0 && (
-              <span className="num-meta tabular-nums shrink-0">
-                {paymentBreakdown.totalEntries}{" "}
-                {paymentBreakdown.totalEntries === 1 ? "transaction" : "transactions"}
-              </span>
-            )}
-          </div>
-
-          {paymentBreakdown.methods.length === 0 ? (
-            <div className="py-8 text-center border-t border-border flex flex-col gap-1">
-              <p className="text-sm font-medium text-fg">
-                No spendings recorded in this date range
-              </p>
-              <p className="num-meta">
-                Payment methods are tracked on one-off spendings. Subscriptions are automated
-                recurring charges.
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Payment Method Donut Chart */}
-              <div className="w-full h-60 pt-1">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={paymentBreakdown.methods}
-                      dataKey="total"
-                      nameKey="label"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={58}
-                      outerRadius={92}
-                      paddingAngle={2}
-                      stroke="var(--color-surface)"
-                      strokeWidth={2}
-                      isAnimationActive={false}
-                    >
-                      {paymentBreakdown.methods.map((entry) => (
-                        <Cell key={entry.method} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<PaymentChartTooltip />} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-
-              {/* Compact Payment Method Legend */}
-              <div className="flex flex-wrap gap-x-4 gap-y-2 pt-2.5 border-t border-border">
-                {paymentBreakdown.methods.map((item) => (
-                  <div key={item.method} className="flex items-center gap-1.5">
-                    <span
-                      className="w-2.5 h-2.5 rounded-xs shrink-0"
-                      style={{ backgroundColor: item.color }}
-                    />
-                    <span className="num-meta tabular-nums">
-                      {item.label} ({item.share.toFixed(0)}%)
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Ranked Payment Method List */}
-              <div className="pt-3 border-t border-border flex flex-col gap-2.5">
-                <h3 className="font-display text-xs font-bold uppercase tracking-wider text-fg-muted">
-                  Payment method details
-                </h3>
-                <ul className="divide-y divide-border">
-                  {paymentBreakdown.methods.map((item) => (
-                    <li key={item.method} className="py-3 first:pt-1 last:pb-0 flex flex-col gap-2">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-3 h-3 rounded-xs shrink-0"
-                            style={{ backgroundColor: item.color }}
-                          />
-                          <span className="text-sm font-semibold text-fg truncate">
-                            {item.label}
-                          </span>
-                        </div>
-                        <div className="flex items-baseline gap-2 shrink-0">
-                          <span className="num-supporting tabular-nums">
-                            {formatMoney(item.total)}
-                          </span>
-                          <span className="num-meta tabular-nums w-12 text-right">
-                            {item.share.toFixed(1)}%
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="w-full h-1.5 bg-surface-alt rounded-xs overflow-hidden">
-                        <div
-                          className="h-full"
-                          style={{
-                            width: `${Math.max(item.share, 2)}%`,
-                            backgroundColor: item.color,
-                          }}
-                        />
-                      </div>
-
-                      <p className="num-meta tabular-nums truncate">
-                        {item.entries} {item.entries === 1 ? "transaction" : "transactions"} · Avg{" "}
-                        {formatMoney(item.total / item.entries)} / transaction
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </>
-          )}
-        </section>
-      )}
+    <div className="flex flex-col gap-8">
+      <PageHeader title="Breakdown">
+        <DateRangePicker startDate={startDate} endDate={endDate} onChange={setDateRange} />
+      </PageHeader>
+      {content}
     </div>
   );
 }

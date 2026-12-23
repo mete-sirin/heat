@@ -3,7 +3,6 @@ import { createBrowserRouter } from "react-router";
 
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
-import Layout from "./ui/Layout";
 
 const router = createBrowserRouter([
   {
@@ -36,7 +35,7 @@ const router = createBrowserRouter([
   },
   {
     path: "/",
-    Component: Layout,
+    Component: lazy(() => import("./ui/Layout")),
     children: [
       {
         path: "home",

@@ -1,20 +1,25 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getSpendings, deleteSpending } from "../services/spendingsService";
+import { useOutletContext } from "react-router";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { getSpendings } from "../services/spendingsService";
 import { PAYMENT_METHODS, SPENDING_CATEGORIES } from "../schemas/spendingSchemas";
-import { formatLogDate, formatMoney, formatPaymentMethod } from "../utils/formatters";
-import Button from "../ui/Button";
-import RowActionButtons from "../ui/RowActionButtons";
-import { Input } from "../components/ui/input";
-import { CurrencyInput } from "../components/ui/currency-input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../components/ui/select";
-import SpendingFormModal from "../features/Spendings/SpendingFormModal";
+  formatDayLabel,
+  formatPaymentMethod,
+  formatShortDate,
+  formatTime,
+} from "../utils/formatters";
+import { Input } from "../components/ui/input";
+import Alert from "../ui/Alert";
+import Button from "../ui/Button";
+import EmptyState from "../ui/EmptyState";
+import EntryList from "../ui/EntryList";
+import EntryRow from "../ui/EntryRow";
+import FilterSheet, { FilterAmount, FilterButton, FilterSelect } from "../ui/FilterSheet";
+import FormField from "../ui/FormField";
+import PageHeader from "../ui/PageHeader";
+import PageLoader from "../ui/PageLoader";
+import Pagination from "../ui/Pagination";
 
 const INITIAL_FILTERS = {
   spending_category: "",
@@ -29,29 +34,38 @@ const INITIAL_FILTERS = {
   limit: 15,
 };
 
+const NARROWING_FILTERS = [
+  "spending_category",
+  "payment_method",
+  "amount_gte",
+  "amount_lte",
+  "start_date",
+  "end_date",
+];
+
+const ALL = "__all__";
+
+/** Splits a date-sorted list into runs of the same day, keeping the order. */
+function groupByDay(spendings) {
+  const groups = [];
+  for (const item of spendings) {
+    const day = String(item.created_at).slice(0, 10);
+    const last = groups[groups.length - 1];
+    if (last?.day === day) last.items.push(item);
+    else groups.push({ day, items: [item] });
+  }
+  return groups;
+}
+
 export default function SpendingsPage() {
-  const queryClient = useQueryClient();
+  const { openSpending } = useOutletContext();
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
-  const [modalState, setModalState] = useState({ open: false, item: null });
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error, isPlaceholderData } = useQuery({
     queryKey: ["spendings", filters],
     queryFn: () => getSpendings(filters),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteSpending,
-    onSuccess: async () => {
-      setConfirmDeleteId(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["spendings"] }),
-        queryClient.invalidateQueries({ queryKey: ["summary"] }),
-        queryClient.invalidateQueries({ queryKey: ["breakdown"] }),
-        queryClient.invalidateQueries({ queryKey: ["auth", "me"] }),
-      ]);
-    },
+    placeholderData: keepPreviousData,
   });
 
   const spendings = data?.data?.spendings || [];
@@ -63,265 +77,170 @@ export default function SpendingsPage() {
     hasPrevPage: false,
   };
 
+  const activeCount = NARROWING_FILTERS.filter((key) => filters[key] !== "").length;
+  const countLabel = `${pagination.totalCount} ${pagination.totalCount === 1 ? "entry" : "entries"}`;
+  const isByDate = filters.sort === "created_at";
+
   const updateFilter = (field, value) => {
-    setFilters((prev) => ({
-      ...prev,
-      [field]: value,
-      page: 1,
-    }));
+    setFilters((prev) => ({ ...prev, [field]: value, page: 1 }));
   };
 
-  return (
-    <div className="flex flex-col gap-4">
-      {/* Page Header */}
-      <section className="bg-surface border border-border rounded-md p-4 flex flex-col gap-2">
-        <h1 className="text-lg font-bold text-fg truncate">Spendings</h1>
+  const renderRow = (item, meta) => (
+    <EntryRow
+      key={item.id}
+      category={item.spending_category}
+      title={item.spending_name}
+      meta={meta}
+      amount={item.amount}
+      onClick={() => openSpending(item)}
+    />
+  );
 
-        <div className="flex items-center justify-between gap-2">
-          <span className="num-meta">
-            {pagination.totalCount} {pagination.totalCount === 1 ? "entry" : "entries"}
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowFilters((v) => !v)}
-            className="text-xs font-medium text-fg-secondary hover:text-fg underline cursor-pointer shrink-0"
-          >
-            {showFilters ? "Hide filters" : "Filter & sort"}
-          </button>
-        </div>
-
-        <div className="pt-1">
-          <Button
-            type="button"
-            size="sm"
-            className="w-full"
-            onClick={() => setModalState({ open: true, item: null })}
-          >
-            + Add spending
+  let content;
+  if (isLoading) {
+    content = <PageLoader label="Loading spendings" />;
+  } else if (isError) {
+    content = <Alert>{error?.message || "Failed to load spendings."}</Alert>;
+  } else if (spendings.length === 0) {
+    content =
+      activeCount > 0 ? (
+        <EmptyState title="No matches" hint="No spendings fit these filters.">
+          <Button size="sm" variant="secondary" onClick={() => setFilters(INITIAL_FILTERS)}>
+            Reset filters
           </Button>
-        </div>
-      </section>
-
-      {/* Collapsible Filter Panel */}
-      {showFilters && (
-        <section className="bg-surface border border-border rounded-md p-4 flex flex-col gap-3.5">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">Category</label>
-              <Select
-                value={filters.spending_category || "__all__"}
-                onValueChange={(val) =>
-                  updateFilter("spending_category", val === "__all__" ? "" : val)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="All categories" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">All categories</SelectItem>
-                  {SPENDING_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat} value={cat}>
-                      {cat}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">
-                Payment method
-              </label>
-              <Select
-                value={filters.payment_method || "__all__"}
-                onValueChange={(val) =>
-                  updateFilter("payment_method", val === "__all__" ? "" : val)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="All methods" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">All methods</SelectItem>
-                  {PAYMENT_METHODS.map((pm) => (
-                    <SelectItem key={pm.value} value={pm.value}>
-                      {pm.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">
-                Min amount (₺)
-              </label>
-              <CurrencyInput
-                value={filters.amount_gte}
-                onValueChange={(val) => updateFilter("amount_gte", val)}
-                placeholder="₺0.00"
-                className="h-10 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">
-                Max amount (₺)
-              </label>
-              <CurrencyInput
-                value={filters.amount_lte}
-                onValueChange={(val) => updateFilter("amount_lte", val)}
-                placeholder="Any"
-                className="h-10 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">Start date</label>
-              <Input
-                type="date"
-                value={filters.start_date}
-                onChange={(e) => updateFilter("start_date", e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">End date</label>
-              <Input
-                type="date"
-                value={filters.end_date}
-                onChange={(e) => updateFilter("end_date", e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">Sort by</label>
-              <Select value={filters.sort} onValueChange={(val) => updateFilter("sort", val)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="created_at">Date</SelectItem>
-                  <SelectItem value="amount">Amount</SelectItem>
-                  <SelectItem value="spending_category">Category</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-secondary mb-1">Order</label>
-              <Select
-                value={filters.sort_order}
-                onValueChange={(val) => updateFilter("sort_order", val)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="desc">Descending</SelectItem>
-                  <SelectItem value="asc">Ascending</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-2 border-t border-border">
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setFilters(INITIAL_FILTERS)}
-            >
-              Reset filters
-            </Button>
-          </div>
-        </section>
-      )}
-
-      {/* Spendings List */}
-      <section className="bg-surface border border-border rounded-md overflow-hidden">
-        {isLoading ? (
-          <div className="p-6 text-center num-meta">Loading spendings...</div>
-        ) : isError ? (
-          <div className="p-4 text-xs text-error bg-error-bg">
-            {error?.message || "Failed to load spendings."}
-          </div>
-        ) : spendings.length === 0 ? (
-          <p className="p-8 text-center num-meta">No spending entries match your current view.</p>
+        </EmptyState>
+      ) : (
+        <EmptyState title="No spendings yet" hint="Add the first one to start tracking.">
+          <Button size="sm" variant="secondary" onClick={() => openSpending()}>
+            Add spending
+          </Button>
+        </EmptyState>
+      );
+  } else {
+    content = (
+      <div
+        className={`flex flex-col gap-6 transition-opacity ${isPlaceholderData ? "opacity-50" : ""}`}
+      >
+        {isByDate ? (
+          groupByDay(spendings).map((group) => (
+            <section key={group.day} className="flex flex-col gap-2">
+              <h2 className="px-1 text-sm font-medium text-fg-secondary">
+                {formatDayLabel(group.day)}
+              </h2>
+              <EntryList>
+                {group.items.map((item) =>
+                  renderRow(
+                    item,
+                    `${formatTime(item.created_at)} · ${formatPaymentMethod(item.payment_method)}`,
+                  ),
+                )}
+              </EntryList>
+            </section>
+          ))
         ) : (
-          <div className="divide-y divide-border">
-            {spendings.map((item) => (
-              <div
-                key={item.id}
-                className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-surface-alt/40 transition-colors"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="text-sm font-medium text-fg overflow-hidden text-ellipsis whitespace-nowrap">
-                      {item.spending_name}
-                    </span>
-                    <span className="num-meta shrink-0">
-                      · {item.spending_category || "Generic"}
-                    </span>
-                  </div>
-                  <p className="num-meta mt-0.5 tabular-nums overflow-hidden text-ellipsis whitespace-nowrap">
-                    {formatPaymentMethod(item.payment_method)} · {formatLogDate(item.created_at)}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <span className="num-supporting tabular-nums text-fg">
-                    {formatMoney(item.amount)}
-                  </span>
-
-                  <RowActionButtons
-                    itemLabel={item.spending_name}
-                    onEdit={() => setModalState({ open: true, item })}
-                    isConfirming={confirmDeleteId === item.id}
-                    onRequestConfirm={() => setConfirmDeleteId(item.id)}
-                    onCancelConfirm={() => setConfirmDeleteId(null)}
-                    onDelete={() => deleteMutation.mutate(item.id)}
-                    isDeleting={deleteMutation.isPending}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+          <EntryList>
+            {spendings.map((item) =>
+              renderRow(
+                item,
+                `${formatShortDate(item.created_at)} · ${formatPaymentMethod(item.payment_method)}`,
+              ),
+            )}
+          </EntryList>
         )}
+        <Pagination
+          pagination={pagination}
+          onPageChange={(page) => {
+            setFilters((prev) => ({ ...prev, page }));
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      </div>
+    );
+  }
 
-        {/* Pagination Footer */}
-        {pagination.totalPages > 1 && (
-          <div className="px-4 py-3 bg-surface-alt border-t border-border flex items-center justify-between text-xs">
-            <span className="num-meta">
-              Page {pagination.currentPage} of {pagination.totalPages}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!pagination.hasPrevPage}
-                onClick={() => setFilters((prev) => ({ ...prev, page: prev.page - 1 }))}
-              >
-                Previous
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!pagination.hasNextPage}
-                onClick={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        )}
-      </section>
+  return (
+    <div className="flex flex-col gap-6 lg:max-w-3xl">
+      <PageHeader title="Spendings" subtitle={data ? countLabel : " "}>
+        <FilterButton count={activeCount} onClick={() => setShowFilters(true)} />
+      </PageHeader>
 
-      <SpendingFormModal
-        isOpen={modalState.open}
-        editingSpending={modalState.item}
-        onClose={() => setModalState({ open: false, item: null })}
-      />
+      {content}
+
+      <FilterSheet
+        isOpen={showFilters}
+        onClose={() => setShowFilters(false)}
+        onReset={() => setFilters(INITIAL_FILTERS)}
+        resultLabel={`Show ${countLabel}`}
+      >
+        <FilterSelect
+          id="filter-category"
+          label="Category"
+          value={filters.spending_category || ALL}
+          onChange={(val) => updateFilter("spending_category", val === ALL ? "" : val)}
+          options={[
+            { value: ALL, label: "All" },
+            ...SPENDING_CATEGORIES.map((cat) => ({ value: cat, label: cat })),
+          ]}
+        />
+        <FilterSelect
+          id="filter-payment"
+          label="Payment method"
+          value={filters.payment_method || ALL}
+          onChange={(val) => updateFilter("payment_method", val === ALL ? "" : val)}
+          options={[{ value: ALL, label: "All" }, ...PAYMENT_METHODS]}
+        />
+        <FilterAmount
+          id="filter-min"
+          label="Min amount"
+          value={filters.amount_gte}
+          placeholder="₺0.00"
+          onChange={(val) => updateFilter("amount_gte", val)}
+        />
+        <FilterAmount
+          id="filter-max"
+          label="Max amount"
+          value={filters.amount_lte}
+          placeholder="Any"
+          onChange={(val) => updateFilter("amount_lte", val)}
+        />
+        <FormField label="From" htmlFor="filter-from">
+          <Input
+            id="filter-from"
+            type="date"
+            value={filters.start_date}
+            onChange={(e) => updateFilter("start_date", e.target.value)}
+          />
+        </FormField>
+        <FormField label="To" htmlFor="filter-to">
+          <Input
+            id="filter-to"
+            type="date"
+            value={filters.end_date}
+            onChange={(e) => updateFilter("end_date", e.target.value)}
+          />
+        </FormField>
+        <FilterSelect
+          id="filter-sort"
+          label="Sort by"
+          value={filters.sort}
+          onChange={(val) => updateFilter("sort", val)}
+          options={[
+            { value: "created_at", label: "Date" },
+            { value: "amount", label: "Amount" },
+            { value: "spending_category", label: "Category" },
+          ]}
+        />
+        <FilterSelect
+          id="filter-order"
+          label="Order"
+          value={filters.sort_order}
+          onChange={(val) => updateFilter("sort_order", val)}
+          options={[
+            { value: "desc", label: "Descending" },
+            { value: "asc", label: "Ascending" },
+          ]}
+        />
+      </FilterSheet>
     </div>
   );
 }

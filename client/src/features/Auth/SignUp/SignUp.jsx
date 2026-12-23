@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { signUpSchema } from "../../../schemas/authSchemas";
 import { signup } from "../../../services/authService";
 import { useAuth } from "../../../hooks/useAuth";
+import Alert from "../../../ui/Alert";
 import AuthShell from "../../../ui/AuthShell";
 import FormField, { inputBaseClasses } from "../../../ui/FormField";
 import Button from "../../../ui/Button";
@@ -69,21 +70,16 @@ function SignUp() {
 
   return (
     <AuthShell
-      title="Create Account"
-      subtitle="Set up your HEAT account to track monthly spendings and subscriptions."
+      title="Create account"
+      subtitle="Track your spendings and subscriptions against one monthly budget."
     >
       {signUpMutation.error && (
-        <div
-          role="alert"
-          className="mb-4 p-3 rounded-md bg-error-bg border border-error text-error text-xs font-medium"
-        >
-          {signUpMutation.error.message}
-        </div>
+        <Alert className="mb-5">{signUpMutation.error.message}</Alert>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-3.5">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
         <FormField
-          label="Full Name"
+          label="Full name"
           htmlFor="signup-fullname"
           required
           error={errors.fullName?.message}
@@ -92,7 +88,7 @@ function SignUp() {
             id="signup-fullname"
             type="text"
             autoComplete="name"
-            placeholder="Your Name"
+            placeholder="Your name"
             className={inputBaseClasses}
             {...register("fullName")}
           />
@@ -110,9 +106,9 @@ function SignUp() {
         </FormField>
 
         <FormField
-          label="Timezone (IANA)"
+          label="Time zone"
           htmlFor="signup-timezone"
-          hint="Used to calculate monthly budget boundaries and billing dates."
+          hint="Decides when your month starts."
           required
           error={errors.timeZone?.message}
         >
@@ -128,7 +124,7 @@ function SignUp() {
         <FormField
           label="Password"
           htmlFor="signup-password"
-          hint="Between 8 and 64 characters."
+          hint="8 to 64 characters."
           required
           error={errors.password?.message}
         >
@@ -136,14 +132,13 @@ function SignUp() {
             id="signup-password"
             type="password"
             autoComplete="new-password"
-            placeholder="••••••••"
             className={inputBaseClasses}
             {...register("password")}
           />
         </FormField>
 
         <FormField
-          label="Confirm Password"
+          label="Confirm password"
           htmlFor="signup-password-confirm"
           required
           error={errors.passwordConfirm?.message}
@@ -152,7 +147,6 @@ function SignUp() {
             id="signup-password-confirm"
             type="password"
             autoComplete="new-password"
-            placeholder="••••••••"
             className={inputBaseClasses}
             {...register("passwordConfirm")}
           />
@@ -162,15 +156,15 @@ function SignUp() {
           type="submit"
           size="lg"
           isLoading={signUpMutation.isPending}
-          className="w-full mt-2"
+          className="w-full"
         >
-          Create Account
+          Create account
         </Button>
 
-        <div className="pt-3 border-t border-border text-center text-xs text-fg-secondary">
+        <div className="pt-2 text-center text-base text-fg-secondary">
           Already have an account?{" "}
-          <Link to="/login" className="text-primary font-semibold underline hover:opacity-90">
-            Go Back to Login
+          <Link to="/login" className="font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
+            Log in
           </Link>
         </div>
       </form>

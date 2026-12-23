@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { verifyEmail, resendVerificationEmail } from "../services/authService";
+import Alert from "../ui/Alert";
 import AuthShell from "../ui/AuthShell";
+import BouncingDots from "../ui/BouncingDots";
 import FormField, { inputBaseClasses } from "../ui/FormField";
 import Button from "../ui/Button";
 
@@ -38,18 +40,16 @@ export default function VerifyEmailPage() {
       title="Email verification"
       subtitle="Confirm your email address to unlock your account."
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-5">
         {tokenFromUrl && verifyQuery.isLoading && (
-          <div className="p-4 rounded-md bg-surface-alt border border-border text-xs text-fg-secondary flex items-center gap-3">
-            <span className="font-semibold text-fg">Verifying your token...</span>
+          <div className="flex justify-center py-6">
+            <BouncingDots label="Verifying your email" />
           </div>
         )}
 
         {tokenFromUrl && verifyQuery.isSuccess && (
-          <div className="flex flex-col gap-4">
-            <div className="p-3.5 rounded-md bg-success-bg border border-success text-success text-xs font-medium">
-              {verifyQuery.data?.message || "Email has been successfully verified."}
-            </div>
+          <div className="flex flex-col gap-5">
+            <Alert tone="success">{verifyQuery.data?.message || "Email has been successfully verified."}</Alert>
             <Link to="/login" className="w-full">
               <Button size="lg" className="w-full">
                 Proceed to log in
@@ -59,16 +59,11 @@ export default function VerifyEmailPage() {
         )}
 
         {tokenFromUrl && verifyQuery.isError && (
-          <div
-            role="alert"
-            className="p-3.5 rounded-md bg-error-bg border border-error text-error text-xs font-medium"
-          >
-            {verifyQuery.error?.message || "Invalid or already used verification link."}
-          </div>
+          <Alert>{verifyQuery.error?.message || "Invalid or already used verification link."}</Alert>
         )}
 
         {(!tokenFromUrl || verifyQuery.isError) && (
-          <form onSubmit={handleManualVerify} className="flex flex-col gap-3">
+          <form onSubmit={handleManualVerify} className="flex flex-col gap-4">
             <FormField
               label="Verification token"
               htmlFor="verify-token-input"
@@ -90,8 +85,8 @@ export default function VerifyEmailPage() {
         )}
 
         {/* Resend Verification Link helper */}
-        <div className="pt-3 border-t border-border flex flex-col gap-2.5">
-          <label htmlFor="verify-resend-email" className="text-xs font-medium text-fg-secondary">
+        <div className="flex flex-col gap-2 border-t border-border pt-6">
+          <label htmlFor="verify-resend-email" className="text-sm font-medium text-fg">
             Request a fresh verification link
           </label>
           <div className="flex gap-2">
@@ -116,14 +111,14 @@ export default function VerifyEmailPage() {
               Resend
             </Button>
           </div>
-          {resendSuccess && <p className="text-xs text-success font-medium">{resendSuccess}</p>}
+          {resendSuccess && <p className="text-sm font-medium text-success">{resendSuccess}</p>}
           {resendMutation.error && (
-            <p className="text-xs text-error font-medium">{resendMutation.error.message}</p>
+            <p className="text-sm font-medium text-error">{resendMutation.error.message}</p>
           )}
         </div>
 
-        <div className="pt-2 border-t border-border text-center text-xs text-fg-secondary">
-          <Link to="/login" className="underline hover:text-fg">
+        <div className="pt-2 text-center text-base text-fg-secondary">
+          <Link to="/login" className="font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
             Back to log in
           </Link>
         </div>

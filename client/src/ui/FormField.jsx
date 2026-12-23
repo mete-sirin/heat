@@ -1,7 +1,8 @@
 import { useId } from "react";
 
+// 16px text: anything smaller makes iOS Safari zoom in when the field gets focus.
 export const inputBaseClasses =
-  "w-full rounded-md bg-surface-alt border border-border px-3 py-2.5 text-sm text-fg placeholder:text-fg-muted focus:border-primary focus:outline-none transition-colors";
+  "h-13 w-full rounded-2xl border border-border-strong bg-surface px-4 text-base text-fg placeholder:text-fg-muted transition-colors focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent-soft disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error";
 
 export default function FormField({ label, hint, error, children, htmlFor }) {
   const generatedId = useId();
@@ -10,20 +11,20 @@ export default function FormField({ label, hint, error, children, htmlFor }) {
   const errorId = `${fieldId}-error`;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {label && (
-        <label htmlFor={fieldId} className="text-xs font-medium text-fg-secondary">
+        <label htmlFor={fieldId} className="text-sm font-medium text-fg">
           {label}
         </label>
       )}
-      {hint && (
-        <span id={hintId} className="text-xs text-fg-muted leading-snug">
+      {children}
+      {hint && !error && (
+        <span id={hintId} className="text-sm leading-snug text-fg-muted">
           {hint}
         </span>
       )}
-      {children}
       {error && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-error mt-0.5">
+        <p id={errorId} role="alert" className="text-sm font-medium text-error">
           {error}
         </p>
       )}

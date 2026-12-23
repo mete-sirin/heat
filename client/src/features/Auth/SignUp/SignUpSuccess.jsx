@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { resendVerificationEmail } from "../../../services/authService";
+import Alert from "../../../ui/Alert";
 import AuthShell from "../../../ui/AuthShell";
 import Button from "../../../ui/Button";
+import Icon from "../../../ui/Icon";
 import { inputBaseClasses } from "../../../ui/FormField";
 
 function SignUpSuccess() {
@@ -26,43 +28,28 @@ function SignUpSuccess() {
 
   return (
     <AuthShell
-      title="Check Your Email"
+      title="Check your email"
       subtitle="Verify your email address to activate your account."
     >
-      <div className="flex flex-col gap-4">
-        <div className="p-3.5 rounded-md bg-surface-alt border border-border flex items-center gap-3">
-          <div className="w-8 h-8 rounded-sm bg-info-bg border border-primary flex items-center justify-center text-primary shrink-0 font-display font-bold">
-            @
-          </div>
-          <div className="text-xs text-fg-secondary leading-relaxed">
-            A confirmation email has been dispatched
-            {email ? (
-              <>
-                {" "}
-                to <span className="font-semibold text-fg">{email}</span>
-              </>
-            ) : (
-              " to your address"
-            )}
-            .
-          </div>
+      <div className="flex flex-col gap-5">
+        <div className="flex items-center gap-4 rounded-3xl bg-accent-soft p-4">
+          <Icon name="mail" className="h-6 w-6 text-fg" />
+          <p className="min-w-0 text-base leading-snug text-fg">
+            We sent a confirmation link to{" "}
+            <span className="break-words font-medium">{email || "your address"}</span>.
+          </p>
         </div>
 
         {warning && (
-          <div
-            role="alert"
-            className="p-3 rounded-md bg-warning-bg border border-warning text-warning text-xs"
-          >
-            {warning}
-          </div>
+          <Alert tone="warning">{warning}</Alert>
         )}
 
-        <ul className="list-disc pl-5 text-xs text-fg-secondary space-y-2 leading-relaxed">
+        <ul className="list-disc space-y-2 pl-5 text-base leading-relaxed text-fg-secondary">
           <li>Click the verification link in the email to activate your account.</li>
           <li>If you do not see it within a few minutes, check your spam folder.</li>
           <li>
             Already have the token string?{" "}
-            <Link to="/verify-email" className="text-primary underline font-semibold">
+            <Link to="/verify-email" className="font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
               Verify manually here
             </Link>
             .
@@ -70,8 +57,8 @@ function SignUpSuccess() {
         </ul>
 
         {/* Resend Verification Section */}
-        <div className="pt-3 border-t border-border flex flex-col gap-2.5">
-          <label htmlFor="resend-email-input" className="text-xs font-medium text-fg-secondary">
+        <div className="flex flex-col gap-2 border-t border-border pt-6">
+          <label htmlFor="resend-email-input" className="text-sm font-medium text-fg">
             Didn&apos;t receive the email?
           </label>
           <div className="flex gap-2">
@@ -97,16 +84,16 @@ function SignUpSuccess() {
               Resend
             </Button>
           </div>
-          {feedback && <p className="text-xs text-success font-medium">{feedback}</p>}
+          {feedback && <p className="text-sm font-medium text-success">{feedback}</p>}
           {resendMutation.error && (
-            <p className="text-xs text-error font-medium">{resendMutation.error.message}</p>
+            <p className="text-sm font-medium text-error">{resendMutation.error.message}</p>
           )}
         </div>
 
         <div className="pt-2">
           <Link to="/login" className="block w-full">
             <Button variant="primary" size="lg" className="w-full">
-              Back To Login
+              Back to log in
             </Button>
           </Link>
         </div>

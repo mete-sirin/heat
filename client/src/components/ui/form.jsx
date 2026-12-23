@@ -39,19 +39,19 @@ const FormItem = forwardRef(({ className, ...props }, ref) => {
   const id = useId();
   return (
     <FormItemContext value={{ id }}>
-      <div ref={ref} className={cn("flex flex-col gap-1.5", className)} {...props} />
+      <div ref={ref} className={cn("flex flex-col gap-2", className)} {...props} />
     </FormItemContext>
   );
 });
 FormItem.displayName = "FormItem";
 
 const FormLabel = forwardRef(({ className, ...props }, ref) => {
-  const { error, formItemId } = useFormField();
+  const { formItemId } = useFormField();
   return (
     <LabelPrimitive.Root
       ref={ref}
       htmlFor={formItemId}
-      className={cn("text-xs font-medium text-fg-secondary", error && "text-error", className)}
+      className={cn("text-sm font-medium text-fg", className)}
       {...props}
     />
   );
@@ -78,7 +78,7 @@ const FormDescription = forwardRef(({ className, ...props }, ref) => {
     <p
       ref={ref}
       id={formDescriptionId}
-      className={cn("text-xs text-fg-muted leading-snug", className)}
+      className={cn("text-sm leading-snug text-fg-muted", className)}
       {...props}
     />
   );
@@ -95,7 +95,7 @@ const FormMessage = forwardRef(({ className, children, ...props }, ref) => {
       ref={ref}
       id={formMessageId}
       role="alert"
-      className={cn("text-xs font-medium text-error mt-0.5", className)}
+      className={cn("text-sm font-medium text-error", className)}
       {...props}
     >
       {body}

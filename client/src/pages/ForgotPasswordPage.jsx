@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { forgotPasswordSchema } from "../schemas/authSchemas";
 import { requestPasswordReset } from "../services/authService";
+import Alert from "../ui/Alert";
 import AuthShell from "../ui/AuthShell";
 import FormField, { inputBaseClasses } from "../ui/FormField";
 import Button from "../ui/Button";
@@ -33,17 +34,17 @@ export default function ForgotPasswordPage() {
   if (submittedEmail) {
     return (
       <AuthShell title="Check your email" subtitle="Password reset instructions have been sent.">
-        <div className="flex flex-col gap-4">
-          <div className="p-3.5 rounded-md bg-surface-alt border border-border text-xs text-fg-secondary leading-relaxed">
+        <div className="flex flex-col gap-5">
+          <div className="rounded-3xl bg-accent-soft p-4 text-base leading-relaxed text-fg">
             If an account exists for <span className="font-semibold text-fg">{submittedEmail}</span>
             , we have sent a password reset link.
           </div>
 
-          <ul className="list-disc pl-5 text-xs text-fg-secondary space-y-2">
+          <ul className="list-disc space-y-2 pl-5 text-base leading-relaxed text-fg-secondary">
             <li>Check your inbox and spam folder for the reset link.</li>
             <li>
               Already copied your reset token?{" "}
-              <Link to="/reset-password" className="text-primary underline font-semibold">
+              <Link to="/reset-password" className="font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
                 Enter token and new password
               </Link>
               .
@@ -71,18 +72,13 @@ export default function ForgotPasswordPage() {
       subtitle="Enter the email associated with your HEAT account to receive a password reset link."
     >
       {resetRequestMutation.error && (
-        <div
-          role="alert"
-          className="mb-4 p-3 rounded-md bg-error-bg border border-error text-error text-xs font-medium"
-        >
-          {resetRequestMutation.error.message}
-        </div>
+        <Alert className="mb-5">{resetRequestMutation.error.message}</Alert>
       )}
 
       <form
         onSubmit={handleSubmit((data) => resetRequestMutation.mutate(data))}
         noValidate
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-5"
       >
         <FormField
           label="Email address"
@@ -109,11 +105,11 @@ export default function ForgotPasswordPage() {
           Send reset email
         </Button>
 
-        <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-fg-secondary">
-          <Link to="/login" className="underline hover:text-fg">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-2 text-sm">
+          <Link to="/login" className="font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
             Back to log in
           </Link>
-          <Link to="/reset-password" className="underline hover:text-fg">
+          <Link to="/reset-password" className="font-medium text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
             Have a reset token?
           </Link>
         </div>
