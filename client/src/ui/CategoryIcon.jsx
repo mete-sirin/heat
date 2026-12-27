@@ -1,31 +1,31 @@
-import Icon from "./Icon";
+import { GLYPHS } from "./categoryGlyphs";
 
 // Google's four colours, shared out so that neighbours in the category pickers always differ.
 // The icon shape tells categories apart; the colour only helps the eye.
 const CATEGORIES = {
-  food: { icon: "food", tone: "red" },
-  groceries: { icon: "basket", tone: "green" },
-  restaurants: { icon: "dining", tone: "yellow" },
-  transport: { icon: "bus", tone: "blue" },
-  "rent & bills": { icon: "home", tone: "green" },
-  shopping: { icon: "bag", tone: "yellow" },
-  health: { icon: "heart", tone: "red" },
-  entertainment: { icon: "ticket", tone: "blue" },
-  streaming: { icon: "play", tone: "red" },
-  software: { icon: "code", tone: "green" },
-  music: { icon: "music", tone: "yellow" },
-  "cloud storage": { icon: "cloud", tone: "blue" },
-  fitness: { icon: "dumbbell", tone: "red" },
-  utilities: { icon: "bolt", tone: "yellow" },
-  generic: { icon: "tag", tone: "green" },
-  rent: { icon: "key", tone: "blue" },
+  food: { glyph: "burger", tone: "red" },
+  groceries: { glyph: "basket", tone: "green" },
+  restaurants: { glyph: "cloche", tone: "yellow" },
+  transport: { glyph: "bus", tone: "blue" },
+  "rent & bills": { glyph: "home", tone: "green" },
+  shopping: { glyph: "bag", tone: "yellow" },
+  health: { glyph: "heart", tone: "red" },
+  entertainment: { glyph: "ticket", tone: "blue" },
+  streaming: { glyph: "play", tone: "red" },
+  software: { glyph: "code", tone: "green" },
+  music: { glyph: "music", tone: "yellow" },
+  "cloud storage": { glyph: "cloud", tone: "blue" },
+  fitness: { glyph: "dumbbell", tone: "red" },
+  utilities: { glyph: "bolt", tone: "yellow" },
+  generic: { glyph: "tag", tone: "green" },
+  rent: { glyph: "key", tone: "blue" },
 };
 
 const TONES = {
-  blue: { text: "text-cat-blue", background: "bg-cat-blue-bg" },
-  red: { text: "text-cat-red", background: "bg-cat-red-bg" },
-  yellow: { text: "text-cat-yellow", background: "bg-cat-yellow-bg" },
-  green: { text: "text-cat-green", background: "bg-cat-green-bg" },
+  blue: "text-cat-blue",
+  red: "text-cat-red",
+  yellow: "text-cat-yellow",
+  green: "text-cat-green",
 };
 
 function getCategory(category) {
@@ -35,19 +35,37 @@ function getCategory(category) {
   return CATEGORIES[key] ?? CATEGORIES.generic;
 }
 
-export default function CategoryIcon({ category, className = "" }) {
-  const { icon, tone } = getCategory(category);
-  return <Icon name={icon} className={`${TONES[tone].text} ${className}`} />;
-}
+/** A solid glyph on a thinly outlined circle. */
+export default function CategoryIcon({ category, className = "h-11 w-11" }) {
+  const { glyph, tone } = getCategory(category);
+  const { shape, line, detail, tilt, exact } = GLYPHS[glyph];
 
-/** The icon on a tinted circle, for lists. */
-export function CategoryBadge({ category }) {
-  const { tone } = getCategory(category);
   return (
     <span
-      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${TONES[tone].background}`}
+      className={`shrink-0 rounded-full border-[0.5px] border-cat-ring bg-cat-circle ${TONES[tone]} ${className}`}
+      aria-hidden="true"
     >
-      <CategoryIcon category={category} className="h-5 w-5" />
+      <svg
+        viewBox="0 0 150 150"
+        className="block h-full w-full"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <g transform={tilt ? `rotate(${tilt} 75 75)` : undefined}>
+          {line && <path d={line} stroke="currentColor" strokeWidth={11} />}
+          {shape && (
+            <path
+              d={shape}
+              fill="currentColor"
+              fillRule="evenodd"
+              stroke="currentColor"
+              strokeWidth={exact ? 0 : 7}
+            />
+          )}
+          {detail && <path d={detail} className="stroke-cat-circle" strokeWidth={6.5} />}
+        </g>
+      </svg>
     </span>
   );
 }

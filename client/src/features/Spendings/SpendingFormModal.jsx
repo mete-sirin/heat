@@ -34,7 +34,7 @@ import DeleteAction from "../../ui/DeleteAction";
 const CATEGORY_OPTIONS = SPENDING_CATEGORIES.map((category) => ({
   value: category,
   label: category,
-  icon: <CategoryIcon category={category} className="h-4 w-4" />,
+  icon: <CategoryIcon category={category} className="h-6 w-6" />,
 }));
 
 export default function SpendingFormModal({ isOpen, onClose, editingSpending = null }) {

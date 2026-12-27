@@ -41,7 +41,7 @@ import DeleteAction from "../../ui/DeleteAction";
 const CATEGORY_OPTIONS = [...SUBSCRIPTION_CATEGORIES, RENT_CATEGORY].map((category) => ({
   value: category,
   label: category,
-  icon: <CategoryIcon category={category} className="h-4 w-4" />,
+  icon: <CategoryIcon category={category} className="h-6 w-6" />,
 }));
 
 const DEFAULT_CYCLE = 30;

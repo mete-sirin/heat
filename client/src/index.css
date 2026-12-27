@@ -51,19 +51,13 @@
   --series-3: #00b894;
   --series-4: #f2a600;
 
-  /* Category icons: Google's colours, darkened for the icon and tinted for its circle */
-  --cat-blue: #1967d2;
-  --cat-blue-bg: #d2e3fc;
-  --cat-red: #c5221f;
-  --cat-red-bg: #fad2cf;
-  --cat-yellow: #b06000;
-  --cat-yellow-bg: #feefc3;
-  --cat-green: #137333;
-  --cat-green-bg: #ceead6;
-  --cat-blue-on-primary: #8ab4f8;
-  --cat-red-on-primary: #f28b82;
-  --cat-yellow-on-primary: #fdd663;
-  --cat-green-on-primary: #81c995;
+  /* Category icons: Google's logo colours on a cream circle with a hairline ring */
+  --cat-blue: #4285f4;
+  --cat-red: #ea4335;
+  --cat-yellow: #fbbc05;
+  --cat-green: #34a853;
+  --cat-circle: #fcfaf6;
+  --cat-ring: rgb(0 0 0 / 0.6);
 }
 
 .dark {
@@ -97,18 +91,8 @@
   --series-3: #00a888;
   --series-4: #d28e05;
 
-  --cat-blue: #8ab4f8;
-  --cat-blue-bg: #263650;
-  --cat-red: #f28b82;
-  --cat-red-bg: #4a2522;
-  --cat-yellow: #fdd663;
-  --cat-yellow-bg: #453814;
-  --cat-green: #81c995;
-  --cat-green-bg: #1f3d2a;
-  --cat-blue-on-primary: #1967d2;
-  --cat-red-on-primary: #c5221f;
-  --cat-yellow-on-primary: #b06000;
-  --cat-green-on-primary: #137333;
+  --cat-circle: #2b2c2e;
+  --cat-ring: #9aa0a6;
 }
 
 @theme inline {
@@ -136,21 +120,11 @@
   --color-warning-bg: var(--warning-bg);
 
   --color-cat-blue: var(--cat-blue);
-  --color-cat-blue-bg: var(--cat-blue-bg);
   --color-cat-red: var(--cat-red);
-  --color-cat-red-bg: var(--cat-red-bg);
   --color-cat-yellow: var(--cat-yellow);
-  --color-cat-yellow-bg: var(--cat-yellow-bg);
   --color-cat-green: var(--cat-green);
-  --color-cat-green-bg: var(--cat-green-bg);
-}
-
-/* Category icons on a filled (bg-primary) control, where the page is inverted */
-@utility cat-on-primary {
-  --cat-blue: var(--cat-blue-on-primary);
-  --cat-red: var(--cat-red-on-primary);
-  --cat-yellow: var(--cat-yellow-on-primary);
-  --cat-green: var(--cat-green-on-primary);
+  --color-cat-circle: var(--cat-circle);
+  --color-cat-ring: var(--cat-ring);
 }
 
 @layer base {

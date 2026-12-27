@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { useAuth } from "../hooks/useAuth";
 import Button from "../ui/Button";
 import EntryList from "../ui/EntryList";
-import { CategoryBadge } from "../ui/CategoryIcon";
+import CategoryIcon from "../ui/CategoryIcon";
 import Footer from "../ui/Footer";
 import Logo from "../ui/Logo";
 import Money from "../ui/Money";
@@ -44,7 +44,7 @@ function ExamplePreview() {
         <EntryList className="mt-6">
           {EXAMPLE_ROWS.map((row) => (
             <li key={row.title} className="flex items-center gap-3.5 px-4 py-3">
-              <CategoryBadge category={row.category} />
+              <CategoryIcon category={row.category} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-base font-medium text-fg">{row.title}</span>
                 <span className="num-meta block">{row.meta}</span>
