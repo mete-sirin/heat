@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00, -- no longer used, to be dropped
   budget DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
   time_zone VARCHAR(64) NOT NULL DEFAULT 'Europe/Istanbul',
+  profile_picture VARCHAR(50) NULL DEFAULT NULL, -- file name only
   is_verified TINYINT(1) NOT NULL DEFAULT 0,
   verification_hash CHAR(64) NULL DEFAULT NULL,
   verification_expires_at DATETIME NULL DEFAULT NULL,

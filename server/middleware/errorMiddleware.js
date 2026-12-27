@@ -28,6 +28,13 @@ function handleErrors(err, req, res, next) {
     });
   }
 
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({
+      status: "error",
+      message: "The request is too large.",
+    });
+  }
+
   console.error(err);
   const isOperational = err instanceof ErrorApi;
   const statusCode = isOperational && err.statusCode ? err.statusCode : 500;

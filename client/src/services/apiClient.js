@@ -25,14 +25,16 @@ export async function apiRequest(path, { method = "GET", body, params, headers =
     }
   }
 
+  // Files are sent as they are, everything else as JSON
+  const isFile = body instanceof Blob;
   const requestOptions = {
     method,
     credentials: "include",
     headers: {
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(body !== undefined ? { "Content-Type": isFile ? body.type : "application/json" } : {}),
       ...headers,
     },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    ...(body !== undefined ? { body: isFile ? body : JSON.stringify(body) } : {}),
   };
 
   const response = await fetch(url, requestOptions);
