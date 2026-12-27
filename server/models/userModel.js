@@ -190,6 +190,10 @@ async function deleteUser(password, user) {
     await connection.execute("delete from spendings where user_id = ?", [
       user.id,
     ]);
+    await connection.execute(
+      "delete from subscription_charges where user_id = ?",
+      [user.id],
+    );
     await connection.execute("delete from subscriptions where user_id = ?", [
       user.id,
     ]);

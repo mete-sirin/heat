@@ -12,6 +12,7 @@
 - **Database-Level Aggregation:** Spending category totals and payment method breakdowns are calculated directly in MySQL using `GROUP BY`, `SUM()`, and `COUNT()` instead of sending thousands of rows to the frontend for JavaScript to process.
 - **Atomic Balance Updates:** When editing a spending or subscription, the client sends both `currentAmount` and `amount`. Since this is a personal finance tracker, tampering only affects the user's own numbers. This design choice lets me calculate the balance delta directly in a single `UPDATE` query without locking the row with an extra `SELECT FOR UPDATE`.
 - **Transactions for Recurring Bills:** When a subscription renews, the nightly billing job ([`jobs/subscriptionBilling.js`](jobs/subscriptionBilling.js)) adds the amount to the user's `balance` and advances the next billing date inside a single MySQL transaction (`START TRANSACTION` / `COMMIT`) with rollback on error. It does not insert a row into `spendings`.
+- **Saved Charges:** Every billing date is saved as a row in `subscription_charges` with its own name, category and amount, so the history stays correct after a price change or a deleted subscription. Edits only change the current month's charges. The balance does not use this table yet.
 
 ---
 
