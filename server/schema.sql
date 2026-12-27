@@ -55,3 +55,25 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     FOREIGN KEY (user_id) REFERENCES users (id)
     ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One row per time a subscription was billed. Name, category and amount are copied,
+-- so a charge stays correct after its subscription changes or is deleted.
+CREATE TABLE IF NOT EXISTS subscription_charges (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  subscription_id INT UNSIGNED NULL,
+  subscription_name VARCHAR(255) NOT NULL,
+  subscription_category VARCHAR(100) NOT NULL,
+  amount DECIMAL(12, 2) NOT NULL,
+  billing_date DATE NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_charges_subscription_date (subscription_id, billing_date),
+  INDEX idx_charges_user_date (user_id, billing_date),
+  CONSTRAINT fk_charges_user
+    FOREIGN KEY (user_id) REFERENCES users (id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_charges_subscription
+    FOREIGN KEY (subscription_id) REFERENCES subscriptions (id)
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

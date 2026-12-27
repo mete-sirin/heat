@@ -1,8 +1,10 @@
 import db from "../db.js";
 import ErrorApi from "../utils/ErrorApi.js";
+import { deleteChargesSince, saveCharges, updateCharges } from "./chargesModel.js";
 import {
   buildSelectQuery,
   formatCreatedAtForUser,
+  getChargeDates,
   getNextBillingDate,
   getTodayForUser,
   isRent,
@@ -121,7 +123,7 @@ async function updateSubscription(
     userId,
   );
   const getSubscriptionQuery =
-    "select amount, subscription_category, start_date, length, next_billing_date from subscriptions where id = ? and user_id = ?";
+    "select amount, subscription_name, subscription_category, start_date, length, next_billing_date from subscriptions where id = ? and user_id = ?";
   const updateBalanceQuery =
     "update users set balance = balance + ? where id = ?";
   const selectUserBalanceQuery = "select balance from users where id = ?";
@@ -162,6 +164,27 @@ async function updateSubscription(
         [updatedNextBillingDate, subscriptionId, userId],
       );
     }
+
+    // An edit changes this month's charges. Earlier months keep what was paid.
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const updatedSubscription = {
+      id: subscriptionId,
+      user_id: userId,
+      subscription_name:
+        subscriptionObj.subscriptionName ?? current.subscription_name,
+      subscription_category: category,
+      amount: subscriptionObj.amount ?? current.amount,
+    };
+    if (billingCycleHasChanged) {
+      const billingDates = getChargeDates(startDate, length, today, category);
+      await deleteChargesSince(connection, subscriptionId, monthStart);
+      await saveCharges(
+        connection,
+        updatedSubscription,
+        billingDates.filter((date) => date >= monthStart),
+      );
+    }
+    await updateCharges(connection, updatedSubscription, monthStart);
 
     // Moving the start date can add the first charge or take it back
     const wasCharged = hasBeenCharged(current);
@@ -244,6 +267,17 @@ async function uploadSubscription(subscriptionObj, userId, userTimeZone) {
     if (isStartingTodayOrPast) {
       await connection.execute(updateBalanceQuery, updateBalanceValues);
     }
+    await saveCharges(
+      connection,
+      {
+        id: subscriptionResult.insertId,
+        user_id: userId,
+        subscription_name: subscriptionName,
+        subscription_category: category,
+        amount,
+      },
+      getChargeDates(startDate, length, today, category),
+    );
 
     const [userRows] = await connection.execute(getUserBalanceQuery, [userId]);
 

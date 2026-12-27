@@ -1,4 +1,5 @@
 import db from "../db.js";
+import { saveCharges } from "../models/chargesModel.js";
 import { getNextBillingDate, isRent } from "../utils/helperFunctions.js";
 async function runBilling() {
   const connection = await db.getConnection();
@@ -13,11 +14,17 @@ async function runBilling() {
     for (const subscription of dueSubscriptions) {
       try {
         await connection.beginTransaction();
-        const updateUserValues = [subscription.amount, subscription.user_id];
-        await connection.execute(
-          "update users set balance = balance + ? where id = ?",
-          updateUserValues,
-        );
+        const savedCharges = await saveCharges(connection, subscription, [
+          subscription.next_billing_date,
+        ]);
+        // 0 means this date was already charged, so only the next date has to move
+        if (savedCharges > 0) {
+          const updateUserValues = [subscription.amount, subscription.user_id];
+          await connection.execute(
+            "update users set balance = balance + ? where id = ?",
+            updateUserValues,
+          );
+        }
         if (isRent(subscription.subscription_category)) {
           const nextBillingDate = getNextBillingDate(
             subscription.start_date,

@@ -195,6 +195,37 @@ function getNextBillingDate(startDate, length, today, subscriptionCategory) {
   return start.plus({ days: cycles * length }).toISODate();
 }
 
+// Keeps a mistyped start date, such as the year 1026, from creating endless rows
+const MAX_CHARGES = 1000;
+
+/**
+ * Lists every date a subscription was billed on, up to and including today.
+ * Follows the same rules as getNextBillingDate.
+ *
+ * @param {string} startDate - Start date as YYYY-MM-DD.
+ * @param {number} length - Days between two charges.
+ * @param {string} today - Current date as YYYY-MM-DD.
+ * @param {string} subscriptionCategory - Category, which decides between days and months.
+ * @returns {string[]} Dates as YYYY-MM-DD, oldest first, limited to the latest MAX_CHARGES.
+ */
+function getChargeDates(startDate, length, today, subscriptionCategory) {
+  const start = DateTime.fromISO(startDate, { zone: "utc" });
+  const current = DateTime.fromISO(today, { zone: "utc" });
+  if (start > current) return [];
+
+  const unit = isRent(subscriptionCategory) ? "months" : "days";
+  const step = isRent(subscriptionCategory) ? 1 : length;
+  const lastCycle = Math.floor(current.diff(start, unit).as(unit) / step);
+
+  const dates = [];
+  // One cycle extra, because month lengths can make the estimate one too low
+  for (let cycle = Math.max(0, lastCycle - MAX_CHARGES + 1); cycle <= lastCycle + 1; cycle++) {
+    const date = start.plus({ [unit]: cycle * step });
+    if (date <= current) dates.push(date.toISODate());
+  }
+  return dates;
+}
+
 function getTodayForUser(userTimezone) {
   return DateTime.now()
     .setZone(userTimezone || "UTC")
@@ -217,6 +248,7 @@ export {
   buildUpdateUserQuery,
   isRent,
   getNextBillingDate,
+  getChargeDates,
   getTodayForUser,
   formatUserTimeToUTc,
 };
