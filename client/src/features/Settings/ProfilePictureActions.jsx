@@ -1,24 +1,36 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { deleteProfilePicture, uploadProfilePicture } from "../../services/authService";
-import { resizePicture } from "../../utils/resizePicture";
+import { deleteProfilePicture } from "../../services/authService";
+import { openPicture } from "../../utils/pictureCrop";
 import Alert from "../../ui/Alert";
 import Button from "../../ui/Button";
+import AdjustPictureSheet from "./AdjustPictureSheet";
 
 /** Buttons to add, change or remove the profile picture. */
 export default function ProfilePictureActions({ hasPicture }) {
   const inputRef = useRef(null);
+  const [image, setImage] = useState(null);
+  const [isAdjusting, setIsAdjusting] = useState(false);
   const queryClient = useQueryClient();
-  const refreshUser = () => queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
 
-  const uploadMutation = useMutation({
-    mutationFn: async (file) => uploadProfilePicture(await resizePicture(file)),
-    onSuccess: refreshUser,
+  const openMutation = useMutation({
+    mutationFn: openPicture,
+    onSuccess: (opened) => {
+      setImage(opened);
+      setIsAdjusting(true);
+    },
   });
   const deleteMutation = useMutation({
     mutationFn: deleteProfilePicture,
-    onSuccess: refreshUser,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["auth", "me"] }),
   });
+
+  // The sheet still shows the picture while it closes, so it is only released
+  // when another one is picked or the user leaves the page
+  useEffect(() => {
+    if (!image) return undefined;
+    return () => URL.revokeObjectURL(image.src);
+  }, [image]);
 
   const handleFile = (event) => {
     const file = event.target.files?.[0];
@@ -26,10 +38,10 @@ export default function ProfilePictureActions({ hasPicture }) {
     event.target.value = "";
     if (!file) return;
     deleteMutation.reset();
-    uploadMutation.mutate(file);
+    openMutation.mutate(file);
   };
 
-  const error = uploadMutation.error || deleteMutation.error;
+  const error = openMutation.error || deleteMutation.error;
 
   return (
     <div className="flex flex-col gap-3">
@@ -45,7 +57,7 @@ export default function ProfilePictureActions({ hasPicture }) {
         <Button
           size="sm"
           variant="secondary"
-          isLoading={uploadMutation.isPending}
+          isLoading={openMutation.isPending}
           disabled={deleteMutation.isPending}
           onClick={() => inputRef.current?.click()}
         >
@@ -56,9 +68,9 @@ export default function ProfilePictureActions({ hasPicture }) {
             size="sm"
             variant="ghost"
             isLoading={deleteMutation.isPending}
-            disabled={uploadMutation.isPending}
+            disabled={openMutation.isPending}
             onClick={() => {
-              uploadMutation.reset();
+              openMutation.reset();
               deleteMutation.mutate();
             }}
           >
@@ -67,6 +79,14 @@ export default function ProfilePictureActions({ hasPicture }) {
         )}
       </div>
       {error && <Alert>{error.message}</Alert>}
+      {image && (
+        <AdjustPictureSheet
+          key={image.src}
+          image={image}
+          isOpen={isAdjusting}
+          onClose={() => setIsAdjusting(false)}
+        />
+      )}
     </div>
   );
 }
