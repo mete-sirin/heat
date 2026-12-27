@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { isRent } from "../schemas/subscriptionSchemas";
 import { getBreakdown } from "../services/summaryService";
 import {
   capitalize,
@@ -35,70 +34,6 @@ function getDefaultStartDateIso() {
   return `${year}-${month}-${day}`;
 }
 
-function parseDateOnly(dateStr) {
-  if (!dateStr) return null;
-  const match = String(dateStr)
-    .trim()
-    .match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!match) return null;
-  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-}
-
-// Same rule as the server: the day of the start date, or the last day of a shorter month
-function addMonths(date, months) {
-  const year = date.getFullYear();
-  const month = date.getMonth() + months;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  return new Date(year, month, Math.min(date.getDate(), daysInMonth));
-}
-
-function getSubscriptionCyclesInWindow(sub, startDateStr, endDateStr) {
-  const startWindow = parseDateOnly(startDateStr);
-  const endWindow = parseDateOnly(endDateStr);
-  if (!startWindow || !endWindow || startWindow > endWindow) return 0;
-
-  const today = parseDateOnly(getTodayIsoDate());
-  const effectiveEnd = today && endWindow > today ? today : endWindow;
-
-  const subStart = parseDateOnly(sub.start_date) || parseDateOnly(sub.created_at);
-  if (!subStart) return 0;
-
-  // Never bill for periods before the subscription's first billing date
-  if (subStart > effectiveEnd) {
-    return 0;
-  }
-
-  if (isRent(sub)) {
-    let payments = 0;
-    for (let i = 0; addMonths(subStart, i) <= effectiveEnd; i++) {
-      if (addMonths(subStart, i) >= startWindow) payments += 1;
-    }
-    return payments;
-  }
-
-  const cycleDays = Math.max(1, Number(sub.length) || 30);
-  const dayMs = 1000 * 60 * 60 * 24;
-
-  let billingTime = subStart.getTime();
-  const windowStartTime = startWindow.getTime();
-  const windowEndTime = effectiveEnd.getTime();
-
-  // Fast-forward from subStart to the first billing date on or after windowStartTime
-  if (billingTime < windowStartTime) {
-    const diffDays = Math.ceil((windowStartTime - billingTime) / dayMs);
-    const skippedCycles = Math.ceil(diffDays / cycleDays);
-    billingTime += skippedCycles * cycleDays * dayMs;
-  }
-
-  let count = 0;
-  while (billingTime <= windowEndTime) {
-    count += 1;
-    billingTime += cycleDays * dayMs;
-  }
-
-  return count;
-}
-
 export default function BreakdownPage() {
   const [dateRange, setDateRange] = useState(() => ({
     startDate: getDefaultStartDateIso(),
@@ -120,8 +55,7 @@ export default function BreakdownPage() {
 
   const categoryBreakdown = useMemo(() => {
     const categories = data?.data?.categories || [];
-    const spendings = data?.data?.spendings || [];
-    const subscriptions = data?.data?.subscriptions || [];
+    const subscriptionCategories = data?.data?.subscriptionCategories || [];
 
     const map = new Map();
 
@@ -142,47 +76,27 @@ export default function BreakdownPage() {
     let totalOneOff = 0;
     let totalRecurring = 0;
 
-    if (categories.length > 0) {
-      for (const c of categories) {
-        const amount = Number(c.total ?? 0);
-        const count = Number(c.count ?? 0);
-        if (amount <= 0 && count <= 0) continue;
-        const cat = capitalize(c.spending_category);
-        const bucket = ensureCategory(cat);
-        bucket.total += amount;
-        bucket.spendingsTotal += amount;
-        bucket.entries += count;
-        grandTotal += amount;
-        totalOneOff += amount;
-      }
-    } else if (spendings.length > 0) {
-      for (const s of spendings) {
-        const amount = Number(s.amount ?? 0);
-        if (amount <= 0) continue;
-        const cat = capitalize(s.spending_category);
-        const bucket = ensureCategory(cat);
-        bucket.total += amount;
-        bucket.spendingsTotal += amount;
-        bucket.entries += 1;
-        grandTotal += amount;
-        totalOneOff += amount;
-      }
+    for (const c of categories) {
+      const amount = Number(c.total ?? 0);
+      const count = Number(c.count ?? 0);
+      if (amount <= 0 && count <= 0) continue;
+      const bucket = ensureCategory(capitalize(c.spending_category));
+      bucket.total += amount;
+      bucket.spendingsTotal += amount;
+      bucket.entries += count;
+      grandTotal += amount;
+      totalOneOff += amount;
     }
 
-    for (const sub of subscriptions) {
-      const unitAmount = Number(sub.amount ?? 0);
-      if (unitAmount <= 0) continue;
-      const cycles = getSubscriptionCyclesInWindow(sub, startDate, endDate);
-      if (cycles <= 0) continue;
-
-      const subTotal = unitAmount * cycles;
-      const cat = capitalize(sub.subscription_category);
-      const bucket = ensureCategory(cat);
-      bucket.total += subTotal;
-      bucket.subscriptionsTotal += subTotal;
-      bucket.entries += cycles;
-      grandTotal += subTotal;
-      totalRecurring += subTotal;
+    for (const c of subscriptionCategories) {
+      const amount = Number(c.total ?? 0);
+      const count = Number(c.count ?? 0);
+      const bucket = ensureCategory(capitalize(c.subscription_category));
+      bucket.total += amount;
+      bucket.subscriptionsTotal += amount;
+      bucket.entries += count;
+      grandTotal += amount;
+      totalRecurring += amount;
     }
 
     const categoryList = Array.from(map.values())
@@ -199,55 +113,33 @@ export default function BreakdownPage() {
       totalRecurring,
       totalCategories: categoryList.length,
     };
-  }, [data, startDate, endDate]);
+  }, [data]);
 
   const paymentBreakdown = useMemo(() => {
     const paymentMethods = data?.data?.paymentMethods || [];
-    const spendings = data?.data?.spendings || [];
     const map = new Map();
 
     let grandTotal = 0;
     let totalEntries = 0;
 
-    if (paymentMethods.length > 0) {
-      for (const p of paymentMethods) {
-        const amount = Number(p.total ?? 0);
-        const count = Number(p.count ?? 0);
-        if (amount <= 0 && count <= 0) continue;
-        const method = p.payment_method || "cash";
-        if (!map.has(method)) {
-          map.set(method, {
-            method,
-            label: formatPaymentMethod(method),
-            total: 0,
-            entries: 0,
-          });
-        }
-        const bucket = map.get(method);
-        bucket.total += amount;
-        bucket.entries += count;
-        grandTotal += amount;
-        totalEntries += count;
+    for (const p of paymentMethods) {
+      const amount = Number(p.total ?? 0);
+      const count = Number(p.count ?? 0);
+      if (amount <= 0 && count <= 0) continue;
+      const method = p.payment_method || "cash";
+      if (!map.has(method)) {
+        map.set(method, {
+          method,
+          label: formatPaymentMethod(method),
+          total: 0,
+          entries: 0,
+        });
       }
-    } else if (spendings.length > 0) {
-      for (const s of spendings) {
-        const amount = Number(s.amount ?? 0);
-        if (amount <= 0) continue;
-        const method = s.payment_method || "cash";
-        if (!map.has(method)) {
-          map.set(method, {
-            method,
-            label: formatPaymentMethod(method),
-            total: 0,
-            entries: 0,
-          });
-        }
-        const bucket = map.get(method);
-        bucket.total += amount;
-        bucket.entries += 1;
-        grandTotal += amount;
-        totalEntries += 1;
-      }
+      const bucket = map.get(method);
+      bucket.total += amount;
+      bucket.entries += count;
+      grandTotal += amount;
+      totalEntries += count;
     }
 
     const methods = Array.from(map.values())

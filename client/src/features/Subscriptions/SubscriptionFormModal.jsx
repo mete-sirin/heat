@@ -134,7 +134,6 @@ export default function SubscriptionFormModal({
   const mutation = useMutation({
     mutationFn: (values) => {
       if (isEditing) {
-        const currentAmount = Number(editingSubscription.amount);
         return updateSubscription({
           id: editingSubscription.id,
           payload: {
@@ -143,7 +142,6 @@ export default function SubscriptionFormModal({
             length: Number(values.length),
             startDate: values.startDate,
             amount: Number(values.amount),
-            currentAmount,
           },
         });
       }
@@ -322,7 +320,7 @@ export default function SubscriptionFormModal({
                 <DeleteAction
                   key={editingSubscription.id}
                   label={`Delete ${text.noun}`}
-                  question={`Delete this ${text.noun} for good?`}
+                  question={`Delete this ${text.noun}? Past charges stay in your totals.`}
                   isDeleting={deleteMutation.isPending}
                   onDelete={() => deleteMutation.mutate(editingSubscription.id)}
                 />

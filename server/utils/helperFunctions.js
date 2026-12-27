@@ -119,13 +119,23 @@ function buildSelectQuery({ table, userId, queryObj, filterRules, userTimezone }
   };
 }
 
-function getCurrentMonthUTCRange(userTimezone) {
+/**
+ * Finds where the user's current month starts and ends.
+ * Use start and end (UTC) for DATETIME columns, firstDay and nextFirstDay for DATE columns.
+ * Both ends are exclusive.
+ */
+function getCurrentMonthRange(userTimezone) {
   //every spending and subcription will be stored using utc so we need to account for the time difference between the user and the utc
   const nowInUserTz = DateTime.now().setZone(userTimezone);
-  const start = nowInUserTz.startOf("month").toUTC();
-  const end = nowInUserTz.plus({ months: 1 }).startOf("month").toUTC();
-  const format = (dt) => dt.toFormat("yyyy-MM-dd HH:mm:ss");
-  return { start: format(start), end: format(end) };
+  const start = nowInUserTz.startOf("month");
+  const end = nowInUserTz.plus({ months: 1 }).startOf("month");
+  const format = (dt) => dt.toUTC().toFormat("yyyy-MM-dd HH:mm:ss");
+  return {
+    start: format(start),
+    end: format(end),
+    firstDay: start.toISODate(),
+    nextFirstDay: end.toISODate(),
+  };
 }
 
 function formatCreatedAtForUser(createdAtDate, userTimezone) {
@@ -243,7 +253,7 @@ export {
   sanitizeSpendingInput,
   sanitizeSubscriptionInput,
   buildSelectQuery,
-  getCurrentMonthUTCRange,
+  getCurrentMonthRange,
   formatCreatedAtForUser,
   buildUpdateUserQuery,
   isRent,

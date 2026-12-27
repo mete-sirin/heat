@@ -20,7 +20,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ### Data Formats
 - Request bodies and create/update responses use camelCase. Query parameters and records returned by `GET` list and summary endpoints use snake_case.
 - Money read from the database (`amount` in `GET` records, `balance`, `budget`, `userBalance`, `total`) is returned as a string, e.g. `"84.50"`. Create/update responses echo the submitted `amount` and `budget` as numbers.
-- `balance` is the total spent in the current month, not the money left. It resets to `0` on the 1st at 00:00 UTC.
+- `balance` is the total spent in the current month, not the money left. It is calculated from this month's spendings and subscription charges, with the month taken from the user's timezone. `userBalance` is the same value after the change.
 
 ### Validation Errors (`400 Bad Request`)
 ```json
@@ -372,7 +372,6 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 
 ### 2.2 Create Spending
 * **Address:** `POST /api/v1/spendings`
-* **Side Effect:** Automatically adds `amount` to user's `balance`.
 * **Request Body:**
   ```json
   {
@@ -406,16 +405,13 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ### 2.3 Update Spending
 * **Address:** `PATCH /api/v1/spendings/:id`
 * **URL Param:** `:id` (Positive integer ID)
-* **Special Rule:** If `amount` is updated, **`currentAmount`** must also be provided in the payload to calculate the balance difference.
-* **Design Decision:** In this single-user personal budget tracker, accepting previous state from the client is an intentional performance optimization to compute the balance delta without requiring an extra blocking `SELECT ... FOR UPDATE` database lock. Each user's data is isolated; see [Database & Query Highlights](../server/README.md#database--query-highlights).
 * **Request Body (at least one field):**
   ```json
   {
     "spendingName": "Updated Name",       // Optional
     "spendingCategory": "Updated Cat",    // Optional
     "paymentMethod": "debitCard",         // Optional
-    "amount": 50.00,                      // Optional (requires currentAmount)
-    "currentAmount": 65.00                // Required if amount is provided
+    "amount": 50.00                       // Optional
   }
   ```
 * **Returns:**
@@ -440,7 +436,6 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ### 2.4 Delete Spending
 * **Address:** `DELETE /api/v1/spendings/:id`
 * **URL Param:** `:id` (Positive integer ID)
-* **Side Effect:** Decreases user's `balance` by the deleted spending's amount.
 * **Returns:**
   * `200 OK`
     ```json
@@ -506,7 +501,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 
 ### 3.2 Create Subscription
 * **Address:** `POST /api/v1/subscriptions`
-* **Side Effect:** If `startDate` $\le$ today in user's timezone, adds `amount` to user `balance` once. `next_billing_date` is the first date after today that is a multiple of `length` days from `startDate`, or `startDate` itself if it is in the future.
+* **Side Effect:** Saves a charge for every billing date from `startDate` up to today in the user's timezone (at most the latest 1,000). `next_billing_date` is the first date after today that is a multiple of `length` days from `startDate`, or `startDate` itself if it is in the future.
 * **Rent:** With `subscriptionCategory` `Rent`, `length` is still required but ignored. It is billed every month on the day of `startDate`, or on the last day of months that are too short.
 * **Request Body:**
   ```json
@@ -544,9 +539,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ### 3.3 Update Subscription
 * **Address:** `PATCH /api/v1/subscriptions/:id`
 * **URL Param:** `:id` (Positive integer ID)
-* **Special Rule:** If `amount` is updated, **`currentAmount`** must also be provided.
-* **Side Effect:** If the value of `startDate` or `length` changes, or the category changes to or from `Rent`, `next_billing_date` is recalculated as in the create endpoint and returned as `nextBillingDate`. Moving `startDate` to today or earlier adds the first charge to `balance`; moving it to the future takes the charge back. `amount` only changes `balance` once the subscription has been charged.
-* **Design Decision:** In this single-user personal budget tracker, accepting previous state from the client is an intentional performance optimization to compute the balance delta without requiring an extra blocking `SELECT ... FOR UPDATE` database lock. Each user's data is isolated; see [Database & Query Highlights](../server/README.md#database--query-highlights).
+* **Side Effect:** If the value of `startDate` or `length` changes, or the category changes to or from `Rent`, `next_billing_date` is recalculated as in the create endpoint and returned as `nextBillingDate`, and this month's charges are replaced with the new billing dates. A new `amount` applies to this month's charges and later ones. Charges from earlier months keep their dates and amounts.
 * **Request Body (at least one field):**
   ```json
   {
@@ -554,8 +547,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
     "subscriptionCategory": "Updated Cat", // Optional
     "length": 30,                          // Optional
     "startDate": "2026-09-23",             // Optional, ISO Date YYYY-MM-DD
-    "amount": 15.99,                       // Optional (requires currentAmount)
-    "currentAmount": 19.99                 // Required if amount is provided
+    "amount": 15.99                        // Optional
   }
   ```
 * **Returns:**
@@ -583,7 +575,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ### 3.4 Delete Subscription
 * **Address:** `DELETE /api/v1/subscriptions/:id`
 * **URL Param:** `:id` (Positive integer ID)
-* **Side Effect:** Decreases user's `balance` by the subscription's amount.
+* **Side Effect:** Past charges are kept and still count in the balance and the breakdown, because the money was spent.
 * **Returns:**
   * `200 OK`
     ```json
@@ -650,7 +642,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ### 4.2 Get Spending Breakdown
 * **Address:** `GET /api/v1/summary/breakdown`
 * **Access:** Protected
-* **Description:** Totals spendings by category and by payment method for a date range, both ordered by total descending. Also returns all of the user's subscriptions, which are not filtered by the date range.
+* **Description:** Totals spendings by category and by payment method, and subscription charges by category, for a date range. All three are ordered by total descending.
 * **Query Parameters (all optional, interpreted in the user's timezone):**
   * `start_date`: `YYYY-MM-DD` (Default: first day of the current month)
   * `end_date`: `YYYY-MM-DD`, inclusive (Default: today)
@@ -666,18 +658,8 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
         "paymentMethods": [
           { "payment_method": "creditCard", "total": "420.75", "count": 9 }
         ],
-        "subscriptions": [
-          {
-            "id": 4,
-            "user_id": 1,
-            "subscription_name": "Spotify",
-            "subscription_category": "Entertainment",
-            "amount": "10.99",
-            "length": 30,
-            "start_date": "2026-09-01",
-            "next_billing_date": "2026-10-01",
-            "created_at": "2026-09-01T07:00:00.000Z"
-          }
+        "subscriptionCategories": [
+          { "subscription_category": "Entertainment", "total": "10.99", "count": 1 }
         ]
       }
     }

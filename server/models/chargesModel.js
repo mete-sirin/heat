@@ -7,10 +7,9 @@
  * @param {Object} connection - Connection with an open transaction.
  * @param {Object} subscription - Row from the subscriptions table.
  * @param {string[]} billingDates - Dates as YYYY-MM-DD.
- * @returns {Promise<number>} Number of charges that were new.
  */
 async function saveCharges(connection, subscription, billingDates) {
-  if (billingDates.length === 0) return 0;
+  if (billingDates.length === 0) return;
 
   const rows = billingDates.map((billingDate) => [
     subscription.user_id,
@@ -21,11 +20,10 @@ async function saveCharges(connection, subscription, billingDates) {
     billingDate,
   ]);
   // query() instead of execute(): only query() expands a list of rows
-  const [result] = await connection.query(
+  await connection.query(
     "insert ignore into subscription_charges (user_id, subscription_id, subscription_name, subscription_category, amount, billing_date) values ?",
     [rows],
   );
-  return result.affectedRows;
 }
 
 async function deleteChargesSince(connection, subscriptionId, fromDate) {

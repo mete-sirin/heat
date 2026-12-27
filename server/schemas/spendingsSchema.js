@@ -26,20 +26,8 @@ const updateSpendingSchema = z
       .min(1, "Spending category must be at least 1 character long")
       .optional(),
     amount: z.number().positive("Amount must be a positive number").optional(),
-    currentAmount: z.number().positive("Current amount must be a positive number").optional(),
     paymentMethod: z.enum(paymentMethodEnum).optional(),
   })
-  .refine(
-    (data) => {
-      const hasAmount = data.amount !== undefined;
-      const hasCurrentAmount = data.currentAmount !== undefined;
-      return hasAmount === hasCurrentAmount;
-    },
-    {
-      message: "Both 'amount' and 'currentAmount' must be provided at the same time",
-      path: ["currentAmount"],
-    },
-  )
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided for update",
   });

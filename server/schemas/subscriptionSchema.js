@@ -12,16 +12,11 @@ const updateSubscriptionSchema = z
   .object({
     subscriptionName: z.string().trim().min(1, `Subscription name is required.`),
     amount: z.number().positive("Amount must be positive"),
-    currentAmount: z.number().positive("Amount must be positive"),
     length: z.number().int().positive("Length must be a positive integer value"),
     subscriptionCategory: z.string().trim().optional(),
     startDate: z.iso.date(),
   })
   .partial()
-  .refine(
-    (data) =>
-      (data.amount === undefined && data.currentAmount === undefined) || (data.amount !== undefined && data.currentAmount !== undefined),
-  )
   .refine((data) => Object.keys(data).length !== 0);
 
 const getSubscriptionQuerySchema = z.object({

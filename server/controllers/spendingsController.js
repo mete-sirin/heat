@@ -30,6 +30,7 @@ async function uploadSpending(req, res, next) {
   const { spending, userBalance } = await spendingsModel.uploadSpending(
     spendingObj,
     userId,
+    req.user.time_zone,
   );
 
   res.status(201).json({
@@ -49,6 +50,7 @@ async function updateSpending(req, res, next) {
     spendingObj,
     spendingId,
     req.user.id,
+    req.user.time_zone,
   );
 
   res.status(200).json({
@@ -66,6 +68,7 @@ async function deleteSpending(req, res, next) {
   const { userBalance } = await spendingsModel.deleteSpending(
     spendingId,
     req.user.id,
+    req.user.time_zone,
   );
 
   res.status(200).json({

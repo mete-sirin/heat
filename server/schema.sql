@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
   full_name VARCHAR(100) NOT NULL,
   email VARCHAR(255) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
-  balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00, -- no longer used, to be dropped
   budget DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
   time_zone VARCHAR(64) NOT NULL DEFAULT 'Europe/Istanbul',
   is_verified TINYINT(1) NOT NULL DEFAULT 0,

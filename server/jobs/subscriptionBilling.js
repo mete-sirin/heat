@@ -14,17 +14,8 @@ async function runBilling() {
     for (const subscription of dueSubscriptions) {
       try {
         await connection.beginTransaction();
-        const savedCharges = await saveCharges(connection, subscription, [
-          subscription.next_billing_date,
-        ]);
-        // 0 means this date was already charged, so only the next date has to move
-        if (savedCharges > 0) {
-          const updateUserValues = [subscription.amount, subscription.user_id];
-          await connection.execute(
-            "update users set balance = balance + ? where id = ?",
-            updateUserValues,
-          );
-        }
+        // A date that was already charged is skipped, so only the next date moves
+        await saveCharges(connection, subscription, [subscription.next_billing_date]);
         if (isRent(subscription.subscription_category)) {
           const nextBillingDate = getNextBillingDate(
             subscription.start_date,
@@ -44,7 +35,7 @@ async function runBilling() {
         }
         await connection.commit();
         console.log(
-          `User : ${subscription.user_id} User balance is getting updated. Amount : ${subscription.amount}`,
+          `User : ${subscription.user_id} Subscription : ${subscription.id} was billed. Amount : ${subscription.amount}`,
         );
       } catch (err) {
         await connection.rollback();
