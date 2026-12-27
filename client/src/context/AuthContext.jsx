@@ -29,6 +29,7 @@ export function AuthProvider({ children }) {
       queryClient.removeQueries({ queryKey: ["spendings"] });
       queryClient.removeQueries({ queryKey: ["subscriptions"] });
       queryClient.removeQueries({ queryKey: ["breakdown"] });
+      queryClient.removeQueries({ queryKey: ["charges"] });
     },
   });
 

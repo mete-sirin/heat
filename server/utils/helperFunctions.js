@@ -105,7 +105,7 @@ function buildSelectQuery({ table, userId, queryObj, filterRules, userTimezone }
       values.push(value);
     }
   }
-  const recordQuery = `select * from ${table} where ${conditions.join(" and ")} order by ${queryObj.sort} ${queryObj.sort_order} limit ? offset ?`;
+  const recordQuery = `select * from ${table} where ${conditions.join(" and ")} order by ${queryObj.sort} ${queryObj.sort_order}, id ${queryObj.sort_order} limit ? offset ?`;
   const metaDataQuery = `select count(*) as total from ${table} where ${conditions.join(" and ")}`;
   const offset = (queryObj.page - 1) * queryObj.limit;
   const valuesForMetaData = [...values];

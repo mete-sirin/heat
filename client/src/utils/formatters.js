@@ -92,6 +92,13 @@ export function formatShortDate(dateStr) {
   }).format(date);
 }
 
+/** "2026-12-21" -> "21 December 2026" */
+export function formatLongDate(dateStr) {
+  const date = parseLocalDate(dateStr);
+  if (!date) return "";
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "long" }).format(date);
+}
+
 /** Heading for a group of entries: "Today", "Yesterday" or "Mon, 21 Dec". */
 export function formatDayLabel(dateStr) {
   const date = parseLocalDate(dateStr);
