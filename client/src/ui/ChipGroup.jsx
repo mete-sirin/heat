@@ -21,7 +21,7 @@ export default function ChipGroup({ options, value, onChange, label, ...props })
             onChange={() => onChange(option.value)}
             className="peer sr-only"
           />
-          <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-fg peer-checked:cat-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+          <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg-secondary transition-colors hover:text-fg peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
             {option.icon}
             {option.label}
           </span>

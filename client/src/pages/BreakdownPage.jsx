@@ -10,7 +10,7 @@ import {
 } from "../utils/formatters";
 import { DateRangePicker } from "../components/ui/date-range-picker";
 import Alert from "../ui/Alert";
-import { CategoryBadge } from "../ui/CategoryIcon";
+import CategoryIcon from "../ui/CategoryIcon";
 import EmptyState from "../ui/EmptyState";
 import Money from "../ui/Money";
 import PageHeader from "../ui/PageHeader";
@@ -303,7 +303,7 @@ export default function BreakdownPage() {
             <ul className="flex flex-col gap-6 rounded-3xl border border-border bg-surface p-5 sm:p-6">
               {categories.map((item) => (
                 <li key={item.category} className="flex items-start gap-3.5">
-                  <CategoryBadge category={item.category} />
+                  <CategoryIcon category={item.category} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <h3 className="truncate text-base font-medium text-fg">{item.category}</h3>
