@@ -82,7 +82,6 @@ export default function SpendingFormModal({ isOpen, onClose, editingSpending = n
   const mutation = useMutation({
     mutationFn: (values) => {
       if (isEditing) {
-        const currentAmount = Number(editingSpending.amount);
         return updateSpending({
           id: editingSpending.id,
           payload: {
@@ -90,7 +89,6 @@ export default function SpendingFormModal({ isOpen, onClose, editingSpending = n
             spendingCategory: values.spendingCategory,
             paymentMethod: values.paymentMethod,
             amount: Number(values.amount),
-            currentAmount,
           },
         });
       }

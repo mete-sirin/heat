@@ -36,7 +36,7 @@ async function uploadSubscription(req, res, next) {
 async function deleteSubscription(req, res, next) {
   const subscriptionId = checkSubscriptionIDSchema.parse(req.params.id);
 
-  const { userBalance } = await subscriptionsModel.deleteSubscription(subscriptionId, req.user.id);
+  const { userBalance } = await subscriptionsModel.deleteSubscription(subscriptionId, req.user.id, req.user.time_zone);
 
   res.status(200).json({
     status: "success",

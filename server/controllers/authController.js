@@ -1,5 +1,6 @@
 import ErrorApi from "../utils/ErrorApi.js";
 import crypto from "node:crypto";
+import { getBalance } from "../models/balanceModel.js";
 import * as userModel from "../models/userModel.js";
 import * as helperFunctions from "../utils/helperFunctions.js";
 import bcrypt from "bcryptjs";
@@ -147,13 +148,14 @@ async function changePassword(req, res, next) {
   });
 }
 
-function refreshUser(req, res) {
+async function refreshUser(req, res) {
   const user = req.user;
+  const balance = await getBalance(user.id, user.time_zone);
   const data = {
     id: user.id,
     fullName: user.full_name,
     email: user.email,
-    balance: user.balance,
+    balance,
     budget: user.budget,
     isVerified: Boolean(user.is_verified),
     createdAt: helperFunctions.formatCreatedAtForUser(user.created_at, user.time_zone),

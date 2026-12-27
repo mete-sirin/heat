@@ -1,5 +1,6 @@
 import db from "../db.js";
 import ErrorApi from "../utils/ErrorApi.js";
+import { getBalance } from "./balanceModel.js";
 import { deleteChargesSince, saveCharges, updateCharges } from "./chargesModel.js";
 import {
   buildSelectQuery,
@@ -65,43 +66,23 @@ async function getSubscriptions(userId, queryObj, userTimezone) {
   };
 }
 
-// The first charge moves next_billing_date past start_date, so until then they are equal.
-function hasBeenCharged(subscriptionRow) {
-  return subscriptionRow.next_billing_date > subscriptionRow.start_date;
-}
-
-async function deleteSubscription(subscriptionId, userId) {
-  const getSubscriptionQuery =
-    "select amount, start_date, next_billing_date from subscriptions where id = ? and user_id = ?";
+// Past charges stay, because the money was spent. The foreign key clears their subscription_id.
+async function deleteSubscription(subscriptionId, userId, userTimeZone) {
   const deleteSubscriptionQuery =
     "delete from subscriptions where id = ? and user_id = ?";
-  const updateBalanceQuery =
-    "update users set balance = balance - ? where id = ?";
-  const selectBalanceQuery = "select balance from users where id = ?";
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    const [subscriptionRow] = await connection.execute(
-      getSubscriptionQuery,
-      [subscriptionId, userId],
-    );
-    if (!subscriptionRow.length) {
+    const [deleteResult] = await connection.execute(deleteSubscriptionQuery, [
+      subscriptionId,
+      userId,
+    ]);
+    if (deleteResult.affectedRows === 0) {
       throw new ErrorApi("No subscription was found with the provided ID", 400);
     }
-    const subscriptionAmount = subscriptionRow[0].amount;
-
-    await connection.execute(deleteSubscriptionQuery, [subscriptionId, userId]);
-    if (hasBeenCharged(subscriptionRow[0])) {
-      await connection.execute(updateBalanceQuery, [
-        subscriptionAmount,
-        userId,
-      ]);
-    }
-    const [userRows] = await connection.execute(selectBalanceQuery, [userId]);
+    const userBalance = await getBalance(userId, userTimeZone, connection);
     await connection.commit();
-    return {
-      userBalance: userRows[0]?.balance,
-    };
+    return { userBalance };
   } catch (error) {
     await connection.rollback();
     if (error instanceof ErrorApi) throw error;
@@ -123,10 +104,7 @@ async function updateSubscription(
     userId,
   );
   const getSubscriptionQuery =
-    "select amount, subscription_name, subscription_category, start_date, length, next_billing_date from subscriptions where id = ? and user_id = ?";
-  const updateBalanceQuery =
-    "update users set balance = balance + ? where id = ?";
-  const selectUserBalanceQuery = "select balance from users where id = ?";
+    "select amount, subscription_name, subscription_category, start_date, length from subscriptions where id = ? and user_id = ?";
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -186,34 +164,18 @@ async function updateSubscription(
     }
     await updateCharges(connection, updatedSubscription, monthStart);
 
-    // Moving the start date can add the first charge or take it back
-    const wasCharged = hasBeenCharged(current);
-    const isCharged = billingCycleHasChanged ? startDate <= today : wasCharged;
-    const oldAmount = subscriptionObj.currentAmount ?? Number(current.amount);
-    const newAmount = subscriptionObj.amount ?? Number(current.amount);
-    const balanceChange =
-      (isCharged ? newAmount : 0) - (wasCharged ? oldAmount : 0);
-    if (balanceChange !== 0) {
-      await connection.execute(updateBalanceQuery, [balanceChange, userId]);
-    }
-
-    const [userRows] = await connection.execute(selectUserBalanceQuery, [
-      userId,
-    ]);
+    const userBalance = await getBalance(userId, userTimeZone, connection);
     await connection.commit();
-
-    const { currentAmount, currentStartDate, ...cleanSubscriptionObj } =
-      subscriptionObj;
 
     return {
       subscription: {
         id: subscriptionId,
-        ...cleanSubscriptionObj,
+        ...subscriptionObj,
         ...(updatedNextBillingDate
           ? { nextBillingDate: updatedNextBillingDate }
           : {}),
       },
-      userBalance: userRows[0]?.balance,
+      userBalance,
     };
   } catch (err) {
     await connection.rollback();
@@ -248,13 +210,6 @@ async function uploadSubscription(subscriptionObj, userId, userTimeZone) {
     nextBillingDateValue,
   ];
 
-  const updateBalanceQuery =
-    "update users set balance = balance + ? where id = ?";
-  const updateBalanceValues = [amount, userId];
-
-  const getUserBalanceQuery = "select balance from users where id = ?";
-
-  const isStartingTodayOrPast = startDate <= today;
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -264,9 +219,6 @@ async function uploadSubscription(subscriptionObj, userId, userTimeZone) {
       insertSubscriptionValues,
     );
 
-    if (isStartingTodayOrPast) {
-      await connection.execute(updateBalanceQuery, updateBalanceValues);
-    }
     await saveCharges(
       connection,
       {
@@ -279,8 +231,7 @@ async function uploadSubscription(subscriptionObj, userId, userTimeZone) {
       getChargeDates(startDate, length, today, category),
     );
 
-    const [userRows] = await connection.execute(getUserBalanceQuery, [userId]);
-
+    const userBalance = await getBalance(userId, userTimeZone, connection);
     await connection.commit();
 
     return {
@@ -293,7 +244,7 @@ async function uploadSubscription(subscriptionObj, userId, userTimeZone) {
         length,
         nextBillingDateValue,
       },
-      userBalance: userRows[0]?.balance,
+      userBalance,
     };
   } catch (error) {
     await connection.rollback();
@@ -302,12 +253,6 @@ async function uploadSubscription(subscriptionObj, userId, userTimeZone) {
   } finally {
     connection.release();
   }
-}
-
-async function updateUserBalance() {
-  const numberOfUsers = await db.execute("select count(*) from users");
-  const retriveSubscriptionInfoQuery = "select ";
-  for (let userRow = 0; userRow < numberOfUsers; userRow++) {}
 }
 
 export {

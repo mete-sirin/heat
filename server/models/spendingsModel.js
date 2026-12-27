@@ -1,5 +1,6 @@
 import db from "../db.js";
 import ErrorApi from "../utils/ErrorApi.js";
+import { getBalance } from "./balanceModel.js";
 import {
   buildSelectQuery,
   formatCreatedAtForUser,
@@ -67,7 +68,7 @@ async function getSpendings(userId, queryObj, userTimezone) {
   };
 }
 
-async function uploadSpending(spendingObj, userId) {
+async function uploadSpending(spendingObj, userId, userTimeZone) {
   const { spendingName, spendingCategory, amount, paymentMethod } = spendingObj;
 
   const insertSpendingQuery =
@@ -78,12 +79,6 @@ async function uploadSpending(spendingObj, userId) {
 
   const insertSpendingValues = [userId, spendingName, category, amount, method];
 
-  const updateBalanceQuery =
-    "update users set balance = balance + ? where id = ?";
-  const updateBalanceValues = [amount, userId];
-
-  const getUserBalanceQuery = "select balance from users where id = ?";
-
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -91,8 +86,7 @@ async function uploadSpending(spendingObj, userId) {
       insertSpendingQuery,
       insertSpendingValues,
     );
-    await connection.execute(updateBalanceQuery, updateBalanceValues);
-    const [userRows] = await connection.execute(getUserBalanceQuery, [userId]);
+    const userBalance = await getBalance(userId, userTimeZone, connection);
     await connection.commit();
     return {
       spending: {
@@ -102,7 +96,7 @@ async function uploadSpending(spendingObj, userId) {
         amount,
         paymentMethod: method,
       },
-      userBalance: userRows[0]?.balance,
+      userBalance,
     };
   } catch (error) {
     await connection.rollback();
@@ -113,39 +107,28 @@ async function uploadSpending(spendingObj, userId) {
   }
 }
 
-async function deleteSpending(spendingId, userId) {
-  const getSpendingAmountQuery =
-    "select amount from spendings where id = ? and user_id = ?";
-  const updateBalanceQuery =
-    "update users set balance = balance - ? where id = ?";
+async function deleteSpending(spendingId, userId, userTimeZone) {
   const deleteSpendingQuery =
     "delete from spendings where id = ? and user_id = ?";
-  const getUserBalanceQuery = "select balance from users where id = ?";
 
-  const deleteSpendingValues = [spendingId, userId];
   const connection = await db.getConnection();
 
   try {
     await connection.beginTransaction();
-    const [spendingRows] = await connection.execute(getSpendingAmountQuery, [
+    const [deleteResult] = await connection.execute(deleteSpendingQuery, [
       spendingId,
       userId,
     ]);
 
-    if (!spendingRows.length) {
+    if (deleteResult.affectedRows === 0) {
       throw new ErrorApi("No spending was found with the provided ID", 400);
     }
 
-    const spendingAmount = spendingRows[0].amount;
-    const updateBalanceValues = [spendingAmount, userId];
-
-    await connection.execute(updateBalanceQuery, updateBalanceValues);
-    await connection.execute(deleteSpendingQuery, deleteSpendingValues);
-    const [userRows] = await connection.execute(getUserBalanceQuery, [userId]);
+    const userBalance = await getBalance(userId, userTimeZone, connection);
     await connection.commit();
     return {
       spendingId,
-      userBalance: userRows[0]?.balance,
+      userBalance,
     };
   } catch (error) {
     await connection.rollback();
@@ -156,16 +139,12 @@ async function deleteSpending(spendingId, userId) {
   }
 }
 
-async function updateSpending(spendingObj, spendingId, userId) {
+async function updateSpending(spendingObj, spendingId, userId, userTimeZone) {
   const { updateSpendingQuery, values } = sanitizeSpendingInput(
     spendingObj,
     spendingId,
     userId,
   );
-  const AmountFlag = spendingObj.amount && spendingObj.currentAmount;
-  const updateBalanceQuery =
-    "update users set balance = balance - ? where id = ? ";
-  const getUserBalanceQuery = "select balance from users where id = ?";
 
   const connection = await db.getConnection();
   try {
@@ -180,22 +159,15 @@ async function updateSpending(spendingObj, spendingId, userId) {
       throw new ErrorApi("No spending was found with the provided ID", 400);
     }
 
-    if (AmountFlag) {
-      const amountDifference = spendingObj.currentAmount - spendingObj.amount;
-      await connection.execute(updateBalanceQuery, [amountDifference, userId]);
-    }
-
-    const [userRows] = await connection.execute(getUserBalanceQuery, [userId]);
+    const userBalance = await getBalance(userId, userTimeZone, connection);
     await connection.commit();
-
-    const { currentAmount, ...cleanSpendingObj } = spendingObj;
 
     return {
       spending: {
         id: spendingId,
-        ...cleanSpendingObj,
+        ...spendingObj,
       },
-      userBalance: userRows[0]?.balance,
+      userBalance,
     };
   } catch (err) {
     await connection.rollback();
