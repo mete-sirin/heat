@@ -1,4 +1,5 @@
 import "dotenv/config";
+import path from "node:path";
 
 export const cookieOptions = {
   httpOnly: true,
@@ -22,4 +23,5 @@ export const config = {
   resendKey: process.env.RESEND_API_KEY,
   emailFrom: process.env.EMAIL_FROM || "Mete Sirin <onboarding@metesirin.dev>",
   frontendUrl: process.env.FRONTEND_URL,
+  profilePictureDir: path.resolve(process.env.PROFILE_PICTURE_DIR || "uploads/profile-pictures"),
 };

@@ -68,6 +68,31 @@ async function updateUserInformation(userInformationObj, userId) {
   const [results] = await db.execute(updateUsersQuery, updateUsersQueryValues);
   return results;
 }
+
+// Returns the old file name, so the caller can remove that file. The lock makes two
+// uploads at the same time wait for each other, so neither file is left behind.
+async function updateProfilePicture(userId, fileName) {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(
+      "select profile_picture from users where id = ? for update",
+      [userId],
+    );
+    await connection.execute("update users set profile_picture = ? where id = ?", [
+      fileName,
+      userId,
+    ]);
+    await connection.commit();
+    return rows[0]?.profile_picture ?? null;
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally {
+    connection.release();
+  }
+}
+
 async function verifyMail(incomingHash) {
   const [rows] = await db.execute(
     "select id, is_verified, verification_expires_at from users where verification_hash = ?",
@@ -221,6 +246,7 @@ export {
   logUserOut,
   checkandUpdatePassword,
   updateUserInformation,
+  updateProfilePicture,
   verifyMail,
   updateVerificationToken,
   resetPasswordToken,

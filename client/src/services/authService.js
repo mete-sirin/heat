@@ -1,3 +1,4 @@
+import { config } from "../utils/config";
 import { apiRequest } from "./apiClient";
 
 export function signup(payload) {
@@ -66,6 +67,25 @@ export function resetPasswordWithToken({ token, password, passwordConfirm }) {
     method: "PATCH",
     params: { token },
     body: { password, passwordConfirm },
+  });
+}
+
+// The server ignores the file name. It makes the address change with every new picture,
+// so the browser can cache each one for good.
+export function getProfilePictureUrl(fileName) {
+  return `${config.apiBaseUrl}/auth/me/picture?v=${encodeURIComponent(fileName)}`;
+}
+
+export function uploadProfilePicture(picture) {
+  return apiRequest("/auth/me/picture", {
+    method: "PUT",
+    body: picture,
+  });
+}
+
+export function deleteProfilePicture() {
+  return apiRequest("/auth/me/picture", {
+    method: "DELETE",
   });
 }
 

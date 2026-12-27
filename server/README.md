@@ -16,6 +16,14 @@
 
 ---
 
+## Profile Pictures
+
+- **Files on Disk:** Pictures are saved in the folder set by `PROFILE_PICTURE_DIR`, and `users.profile_picture` holds only the file name. In production the folder is outside the repository, so deploys don't touch it. The nightly backup doesn't include it.
+- **Small Before Upload:** The browser crops the picture to a square and shrinks it to 256x256, which also removes hidden data such as the GPS location. The server accepts up to 200 KB and checks that the file starts like a JPEG.
+- **Random File Names:** The server picks a new random name for every upload. A user can't overwrite another file, and browsers can cache each picture for a year, because a new one has a new address.
+
+---
+
 ## Auth & Security Choices
 
 - **HTTP-Only Cookies:** JWTs are stored in an `httpOnly` cookie (`access_token`) with `sameSite: 'lax'` and `secure: true` in production, protecting auth tokens from XSS theft.

@@ -12,6 +12,7 @@ import { changePassword, deleteAccount, updateUser } from "../services/authServi
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
 import { formatMoney, formatMonthYear } from "../utils/formatters";
+import ProfilePictureActions from "../features/Settings/ProfilePictureActions";
 import {
   Drawer,
   DrawerContent,
@@ -175,18 +176,23 @@ export default function SettingsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Settings" />
 
-      <div className="flex items-center gap-4">
-        <Avatar user={user} className="h-16 w-16 text-2xl" />
-        <div className="min-w-0">
-          <p className="truncate text-lg font-medium text-fg">{user?.fullName || "Your account"}</p>
-          <p className="num-meta truncate">{user?.email}</p>
-          <p className="num-meta">
-            <span className={user?.isVerified ? "text-success" : "text-warning"}>
-              {user?.isVerified ? "Verified" : "Not verified"}
-            </span>
-            {user?.createdAt ? ` · Joined ${formatMonthYear(user.createdAt)}` : ""}
-          </p>
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <Avatar user={user} className="h-16 w-16 text-2xl" />
+          <div className="min-w-0">
+            <p className="truncate text-lg font-medium text-fg">
+              {user?.fullName || "Your account"}
+            </p>
+            <p className="num-meta truncate">{user?.email}</p>
+            <p className="num-meta">
+              <span className={user?.isVerified ? "text-success" : "text-warning"}>
+                {user?.isVerified ? "Verified" : "Not verified"}
+              </span>
+              {user?.createdAt ? ` · Joined ${formatMonthYear(user.createdAt)}` : ""}
+            </p>
+          </div>
         </div>
+        <ProfilePictureActions hasPicture={Boolean(user?.profilePicture)} />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
@@ -398,8 +404,8 @@ export default function SettingsPage() {
           )}
 
           <p className="mb-5 text-base leading-relaxed text-fg-secondary">
-            Your profile, budget, spendings and subscriptions are erased from the database right
-            away, in line with GDPR and KVKK.
+            Your profile, picture, budget, spendings and subscriptions are erased from the server
+            right away, in line with GDPR and KVKK.
           </p>
 
           <Form {...deleteForm}>

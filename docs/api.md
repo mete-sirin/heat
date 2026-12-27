@@ -156,7 +156,8 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
         "budget": "3000.00",
         "isVerified": true,
         "createdAt": "2026-09-04 18:13:00",
-        "time_zone": "Europe/Istanbul"
+        "time_zone": "Europe/Istanbul",
+        "profilePicture": "1de15853-a07d-463c-88ea-9554c5d085d8.jpg" // null without a picture
       }
     }
     ```
@@ -306,7 +307,8 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
   }
   ```
 * **Side Effects:**
-  * Purges all user records atomically across `spendings`, `subscriptions`, and `users` tables.
+  * Purges all user records atomically across `spendings`, `subscription_charges`, `subscriptions`, and `users` tables.
+  * Deletes the profile picture file.
   * Clears the `access_token` authentication cookie.
   * Immediately invalidates active sessions in compliance with GDPR Art. 17 & KVKK Art. 11 (Right to Erasure).
 * **Returns:**
@@ -319,6 +321,55 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
     ```
   * `400 Bad Request`: "Password is required to confirm account deletion." or "Password is incorrect."
   * `401 Unauthorized`: Missing or invalid session token.
+
+---
+
+### 1.12 Get Profile Picture
+* **Address:** `GET /api/v1/auth/me/picture`
+* **Access:** Protected. Always returns the signed-in user's own picture.
+* **Caching:** Browsers keep the picture for a year. Add the file name as `?v=<profilePicture>`, so the address changes with every new picture. The server ignores the value.
+* **Returns:**
+  * `200 OK`: The image (`image/jpeg`)
+  * `404 Not Found`: "No profile picture was found."
+
+---
+
+### 1.13 Upload Profile Picture
+* **Address:** `PUT /api/v1/auth/me/picture`
+* **Access:** Protected
+* **Headers:** `Content-Type: image/jpeg`
+* **Request Body:** The JPEG file itself, up to 200 KB. The client crops and shrinks pictures to 256x256 before sending them.
+* **Side Effects:** Replaces and deletes the previous picture.
+* **Returns:**
+  * `200 OK`
+    ```json
+    {
+      "status": "success",
+      "message": "Profile picture successfully updated",
+      "data": {
+        "profilePicture": "1de15853-a07d-463c-88ea-9554c5d085d8.jpg"
+      }
+    }
+    ```
+  * `400 Bad Request`: "The picture must be a JPEG image."
+  * `413 Payload Too Large`: "The request is too large."
+
+---
+
+### 1.14 Delete Profile Picture
+* **Address:** `DELETE /api/v1/auth/me/picture`
+* **Access:** Protected
+* **Returns:**
+  * `200 OK` (also when there was no picture)
+    ```json
+    {
+      "status": "success",
+      "message": "Profile picture successfully removed",
+      "data": {
+        "profilePicture": null
+      }
+    }
+    ```
 
 ---
 

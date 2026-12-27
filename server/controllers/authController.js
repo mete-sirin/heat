@@ -17,6 +17,7 @@ import {
   updateUserSchema,
 } from "../schemas/authSchema.js";
 import { sendVerificationMail, sendResetMail } from "../services/emailService.js";
+import { removePicture } from "../services/pictureStorage.js";
 
 const DUMMY_BCRYPT_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8D0R5p6K8t2v3W1x4Y5z6A7B8C9D0E";
 
@@ -160,6 +161,7 @@ async function refreshUser(req, res) {
     isVerified: Boolean(user.is_verified),
     createdAt: helperFunctions.formatCreatedAtForUser(user.created_at, user.time_zone),
     time_zone: user.time_zone,
+    profilePicture: user.profile_picture ?? null,
   };
   res.status(200).json({
     status: "success",
@@ -246,6 +248,7 @@ async function resetPassword(req, res, next) {
 async function deleteAccount(req, res) {
   const { password } = deleteAccountSchema.parse(req.body);
   await userModel.deleteUser(password, req.user);
+  await removePicture(req.user.profile_picture);
   res.status(200).clearCookie("access_token", cookieOptions).json({
     status: "success",
     message: "Account and all associated data have been permanently deleted.",

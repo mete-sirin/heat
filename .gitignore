@@ -5,6 +5,7 @@ build/
 .env.*
 !.env.example
 *.log
+server/uploads/
 .vscode/*
 .idea/
 .DS_Store
