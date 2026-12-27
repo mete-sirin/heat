@@ -2,7 +2,7 @@
 
 - **Express 5:** Uses Express 5.2 for native async error handling (no try/catch wrapper boilerplate needed around async route handlers).
 - **Same-Origin Reverse Proxy:** Nginx receives all HTTPS traffic on port 443. Requests starting with `/api/` get proxied internally to Node running on `127.0.0.1:3000`. This allows the browser to automatically include HTTP-only cookies without dealing with third-party cookie restrictions.
-- **In-Process Cron:** Two `node-cron` jobs run inside the API process. [`jobs/subscriptionCron.js`](jobs/subscriptionCron.js) runs daily at midnight UTC and processes each subscription renewal in its own database transaction. [`jobs/resetBalanceCron.js`](jobs/resetBalanceCron.js) resets every user's `balance` (money spent this month) to 0 at midnight UTC on the 1st.
+- **In-Process Cron:** One `node-cron` schedule, [`jobs/nightlyCron.js`](jobs/nightlyCron.js), runs inside the API process at midnight UTC. On the 1st it first resets every user's `balance` (money spent this month) to 0 with [`jobs/resetBalance.js`](jobs/resetBalance.js). It then runs [`jobs/subscriptionBilling.js`](jobs/subscriptionBilling.js), which processes each subscription renewal in its own database transaction. Running them in order keeps the reset from wiping charges due on the 1st.
 
 ---
 
@@ -11,7 +11,7 @@
 - **No ORM / Raw Queries:** All queries use `mysql2/promise` with a connection pool.
 - **Database-Level Aggregation:** Spending category totals and payment method breakdowns are calculated directly in MySQL using `GROUP BY`, `SUM()`, and `COUNT()` instead of sending thousands of rows to the frontend for JavaScript to process.
 - **Atomic Balance Updates:** When editing a spending or subscription, the client sends both `currentAmount` and `amount`. Since this is a personal finance tracker, tampering only affects the user's own numbers. This design choice lets me calculate the balance delta directly in a single `UPDATE` query without locking the row with an extra `SELECT FOR UPDATE`.
-- **Transactions for Recurring Bills:** When a subscription renews, the daily cron ([`jobs/subscriptionCron.js`](jobs/subscriptionCron.js)) adds the amount to the user's `balance` and advances the next billing date inside a single MySQL transaction (`START TRANSACTION` / `COMMIT`) with rollback on error. It does not insert a row into `spendings`.
+- **Transactions for Recurring Bills:** When a subscription renews, the nightly billing job ([`jobs/subscriptionBilling.js`](jobs/subscriptionBilling.js)) adds the amount to the user's `balance` and advances the next billing date inside a single MySQL transaction (`START TRANSACTION` / `COMMIT`) with rollback on error. It does not insert a row into `spendings`.
 
 ---
 
