@@ -1,4 +1,3 @@
-import cron from "node-cron";
 import db from "../db.js";
 
 async function runResetBalance() {
@@ -12,6 +11,6 @@ async function runResetBalance() {
     console.log("Error with resetting balance : ", err);
   }
 }
-const monthlyResetCron = cron.schedule("0 0 1 * *", runResetBalance);
-export default monthlyResetCron;
+
+export default runResetBalance;
 

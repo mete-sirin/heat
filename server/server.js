@@ -1,8 +1,7 @@
 process.env.TZ = "UTC";
 import { config } from "./utils/config.js";
 import app from "./app.js";
-import subscriptionCron from "./jobs/subscriptionCron.js";
-import monthlyResetCron from "./jobs/resetBalanceCron.js";
+import "./jobs/nightlyCron.js";
 
 process.on("uncaughtException", (err) => {
   console.log("UNCAUGHT EXCEPTION:", err);

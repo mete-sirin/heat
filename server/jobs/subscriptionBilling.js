@@ -1,4 +1,3 @@
-import cron from "node-cron";
 import db from "../db.js";
 import { getNextBillingDate, isRent } from "../utils/helperFunctions.js";
 async function runBilling() {
@@ -55,5 +54,5 @@ async function runBilling() {
     connection.release();
   }
 }
-const subscriptionCron = cron.schedule("0 0 0 * * *", runBilling);
-export default subscriptionCron;
+
+export default runBilling;
