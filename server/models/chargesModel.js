@@ -1,4 +1,74 @@
-// Every function takes the caller's connection, so charges are saved in the same
+import db from "../db.js";
+import ErrorApi from "../utils/ErrorApi.js";
+import { getBalance } from "./balanceModel.js";
+import { buildSelectQuery, formatCreatedAtForUser } from "../utils/helperFunctions.js";
+
+async function getCharges(userId, queryObj, userTimeZone) {
+  // billing_date is a plain date, so unlike created_at it needs no time zone conversion
+  const filterRules = {
+    billing_date_gte: { column: "billing_date", op: ">=" },
+    billing_date_lte: { column: "billing_date", op: "<=" },
+  };
+  const { recordQuery, metaDataQuery, valuesForRecords, valuesForMetaData } =
+    buildSelectQuery({
+      table: "subscription_charges",
+      userId,
+      queryObj,
+      filterRules,
+      userTimezone: userTimeZone,
+    });
+  const [[rows], [results]] = await Promise.all([
+    db.execute(recordQuery, valuesForRecords),
+    db.execute(metaDataQuery, valuesForMetaData),
+  ]);
+
+  rows.forEach((el) => {
+    el.created_at = formatCreatedAtForUser(el.created_at, userTimeZone);
+  });
+
+  const { limit, page } = queryObj;
+  const totalCount = Number(results[0]?.total ?? 0);
+  const totalPages = Math.ceil(totalCount / limit) || 1;
+
+  return {
+    data: rows,
+    pagination: {
+      totalCount,
+      pageSize: limit,
+      currentPage: page,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1,
+    },
+  };
+}
+
+// Nightly billing doesn't bring a deleted charge back, because it only moves forward
+// from next_billing_date.
+async function deleteCharge(chargeId, userId, userTimeZone) {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [deleteResult] = await connection.execute(
+      "delete from subscription_charges where id = ? and user_id = ?",
+      [chargeId, userId],
+    );
+    if (deleteResult.affectedRows === 0) {
+      throw new ErrorApi("No charge was found with the provided ID", 400);
+    }
+    const userBalance = await getBalance(userId, userTimeZone, connection);
+    await connection.commit();
+    return { userBalance };
+  } catch (error) {
+    await connection.rollback();
+    if (error instanceof ErrorApi) throw error;
+    throw new ErrorApi("Failed to delete charge record", 500);
+  } finally {
+    connection.release();
+  }
+}
+
+// The functions below take the caller's connection, so charges are saved in the same
 // transaction as the change that caused them.
 
 /**
@@ -48,4 +118,4 @@ async function updateCharges(connection, subscription, fromDate) {
   );
 }
 
-export { saveCharges, deleteChargesSince, updateCharges };
+export { getCharges, deleteCharge, saveCharges, deleteChargesSince, updateCharges };

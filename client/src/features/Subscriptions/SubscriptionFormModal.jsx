@@ -128,6 +128,7 @@ export default function SubscriptionFormModal({
       queryClient.invalidateQueries({ queryKey: ["subscriptions"] }),
       queryClient.invalidateQueries({ queryKey: ["summary"] }),
       queryClient.invalidateQueries({ queryKey: ["breakdown"] }),
+      queryClient.invalidateQueries({ queryKey: ["charges"] }),
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] }),
     ]);
 
@@ -320,7 +321,7 @@ export default function SubscriptionFormModal({
                 <DeleteAction
                   key={editingSubscription.id}
                   label={`Delete ${text.noun}`}
-                  question={`Delete this ${text.noun}? Past charges stay in your totals.`}
+                  question={`Delete this ${text.noun}? Past charges stay. You can delete them on Breakdown.`}
                   isDeleting={deleteMutation.isPending}
                   onDelete={() => deleteMutation.mutate(editingSubscription.id)}
                 />

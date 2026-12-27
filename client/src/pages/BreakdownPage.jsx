@@ -8,6 +8,7 @@ import {
   getTodayIsoDate,
 } from "../utils/formatters";
 import { DateRangePicker } from "../components/ui/date-range-picker";
+import ChargeList from "../features/Subscriptions/ChargeList";
 import Alert from "../ui/Alert";
 import CategoryIcon from "../ui/CategoryIcon";
 import EmptyState from "../ui/EmptyState";
@@ -282,6 +283,7 @@ export default function BreakdownPage() {
         <DateRangePicker startDate={startDate} endDate={endDate} onChange={setDateRange} />
       </PageHeader>
       {content}
+      <ChargeList key={`${startDate}_${endDate}`} startDate={startDate} endDate={endDate} />
     </div>
   );
 }

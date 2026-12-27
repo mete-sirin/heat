@@ -575,7 +575,7 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
 ### 3.4 Delete Subscription
 * **Address:** `DELETE /api/v1/subscriptions/:id`
 * **URL Param:** `:id` (Positive integer ID)
-* **Side Effect:** Past charges are kept and still count in the balance and the breakdown, because the money was spent.
+* **Side Effect:** Past charges are kept and still count in the balance and the breakdown, because the money was spent. Remove one with [Delete Charge](#36-delete-charge).
 * **Returns:**
   * `200 OK`
     ```json
@@ -588,6 +588,68 @@ Protected routes use the `protect` middleware. Authentication is purely cookie-b
       }
     }
     ```
+
+---
+
+### 3.5 List Charges
+* **Address:** `GET /api/v1/charges`
+* **Access:** Protected
+* **Description:** Lists every time a subscription or rent was billed, newest first. `subscription_id` is `null` if the subscription was deleted.
+* **Query Parameters (all optional):**
+  * `billing_date_gte`, `billing_date_lte`: `YYYY-MM-DD`, both inclusive
+  * `sort`: `billing_date` | `amount` (Default: `billing_date`)
+  * `sort_order`: `asc` | `desc` (Default: `desc`)
+  * `page` (Default: `1`), `limit` (Default: `20`, max `100`)
+* **Returns:**
+  * `200 OK`
+    ```json
+    {
+      "status": "success",
+      "data": {
+        "charges": [
+          {
+            "id": 31,
+            "user_id": 1,
+            "subscription_id": 5,
+            "subscription_name": "Netflix",
+            "subscription_category": "Streaming",
+            "amount": "19.99",
+            "billing_date": "2026-09-23",
+            "created_at": "2026-09-23 03:00:00"
+          }
+        ]
+      },
+      "pagination": {
+        "totalCount": 1,
+        "pageSize": 20,
+        "currentPage": 1,
+        "totalPages": 1,
+        "hasNextPage": false,
+        "hasPrevPage": false
+      }
+    }
+    ```
+
+---
+
+### 3.6 Delete Charge
+* **Address:** `DELETE /api/v1/charges/:id`
+* **Access:** Protected
+* **URL Param:** `:id` (Positive integer ID)
+* **Description:** Removes one charge from the balance and the breakdown. The subscription is not changed, and nightly billing does not add the charge again. Changing the subscription's `startDate`, `length` or rent category later creates this month's charges again.
+* **Returns:**
+  * `200 OK`
+    ```json
+    {
+      "status": "success",
+      "message": "Charge successfully deleted",
+      "data": {
+        "chargeId": 31,
+        "userBalance": "1250.50"
+      }
+    }
+    ```
+  * `400 Bad Request`: No charge with this ID belongs to the user.
 
 ---
 
